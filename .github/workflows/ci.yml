@@ -55,6 +55,9 @@ jobs:
           fi
       - run: docker compose -f docker-compose.yml config --quiet
       - run: docker compose -f docker-compose.yml -f docker-compose.hardened.yml config --quiet
+      - run: docker compose -f docker-compose.yml -f docker-compose.external-db.yml config --quiet
+        env:
+          DATABASE_URL: postgresql+asyncpg://cronator:ci-test-password@db.example.com:5432/cronator
       - run: docker compose -f docker-compose.test.yml config --quiet
 
   # ------------------------------------------------------------------

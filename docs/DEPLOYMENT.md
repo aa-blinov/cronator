@@ -37,9 +37,21 @@ export DATABASE_URL=postgresql+asyncpg://user:password@db.example.com:5432/crona
 docker compose up -d
 ```
 
-The bundled `db` and `db-backup` services still start but sit unused;
-skip them with `docker compose up -d --no-deps cronator` (and
-`docker compose stop db db-backup` if they are already up). Only
+Two ways to run it, from strictest to loosest:
+
+```bash
+# Bundled services excluded entirely (recommended for external DBs):
+export DATABASE_URL=postgresql+asyncpg://user:password@db.example.com:5432/cronator
+docker compose -f docker-compose.yml -f docker-compose.external-db.yml up -d
+
+# Or just point DATABASE_URL at the external server and let the
+# bundled db sit idle: docker compose up -d --no-deps cronator
+```
+
+The override profiles `db`/`db-backup` out and resets cronator's
+`depends_on`, so the stack is exactly one service; its `DATABASE_URL`
+is guarded, so forgetting to set it fails the compose command instead
+of silently falling back to the bundled database. Only
 PostgreSQL is a supported external database — `asyncpg` is the driver
 in the image. The database and role must already exist, and the role
 needs rights to create the schema: migrations run automatically on

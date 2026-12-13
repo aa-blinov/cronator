@@ -39,8 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Deployment artifacts beyond Compose.** `DATABASE_URL` in
   `docker-compose.yml` is now overridable (shell/`.env` wins over the
   bundled-db default), so an external PostgreSQL works without editing
-  the file; the bundled `db` simply idles (skip it with
-  `docker compose up -d --no-deps cronator`). A Swarm stack
+  the file; the dedicated `docker-compose.external-db.yml` override
+  excludes the bundled `db`/`db-backup` services entirely (guarded
+  `DATABASE_URL`, reset `depends_on`), while the plain override
+  leaves the bundled `db` idling (skip it with `--no-deps`). A Swarm stack
   (`docker-stack.yml`) deploys the published GHCR image against an
   external PostgreSQL with `replicas: 1` and stop-first updates, and a
   Helm chart (`charts/cronator/`) deploys one pod against an external

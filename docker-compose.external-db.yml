@@ -1,0 +1,21 @@
+# External-PostgreSQL Compose override:
+#
+#   export DATABASE_URL=postgresql+asyncpg://user:pass@db.example.com:5432/cronator
+#   docker compose -f docker-compose.yml -f docker-compose.external-db.yml up -d
+#
+# The bundled `db` and `db-backup` services are profiled out entirely
+# (not just idled) and cronator's depends_on is reset, so the stack
+# runs exactly one service against your PostgreSQL. DATABASE_URL is
+# guarded: forgetting to set it fails the compose command instead of
+# silently falling back to the bundled database. See
+# docs/DEPLOYMENT.md → "External PostgreSQL (Compose)".
+
+services:
+  cronator:
+    depends_on: !reset []
+    environment:
+      - DATABASE_URL=${DATABASE_URL:?set DATABASE_URL to your external PostgreSQL (see docs/DEPLOYMENT.md)}
+  db:
+    profiles: ["external-db-only"]
+  db-backup:
+    profiles: ["external-db-only"]
