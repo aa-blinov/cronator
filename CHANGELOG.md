@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **MCP server for agents at `/mcp`.** The scheduler now speaks the Model
+  Context Protocol (streamable HTTP, stateless JSON), mounted into the
+  FastAPI app itself so it starts and stops with the service — no second
+  process to supervise. Twelve tools cover the REST surface: read
+  `list_scripts`, `get_script`, `list_script_templates`,
+  `list_executions`, `get_execution`, `health`; mutate (admin only)
+  `create_script`, `update_script`, `run_script`, `cancel_execution`,
+  `set_script_enabled`, `delete_script`. Authentication is the REST one —
+  Basic Auth or a Bearer API token, verified by an ASGI guard in front of
+  the sub-app; viewers can read, only admins mutate, and tokens act as
+  admin exactly as they do over REST. Tools delegate to the same endpoint
+  functions the REST API uses, so file writes, version snapshots, the
+  audit log, the git mirror and the scheduler update all ride along; MCP
+  runs record `triggered_by="mcp:<user>"`. Environment variable values are
+  never returned by any tool (only their keys), and log output is
+  tail-truncated. `MCP_ENABLED=false` unmounts the endpoint as an incident
+  kill switch. Live-verified end to end over HTTP (create → run →
+  logs → update → delete) plus stateless and stateful test suites.
+
 ## [0.2.0] — 2026-12-13
 
 ### Added

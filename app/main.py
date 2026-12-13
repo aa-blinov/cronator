@@ -22,6 +22,7 @@ from app.api import api_router
 from app.api.auth import router as auth_router
 from app.config import get_settings
 from app.database import close_db
+from app.mcp_server import build_mcp_app, mcp_server
 from app.middleware.csrf_origin_guard import CsrfOriginGuardMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.services.metrics import init_app_info
@@ -198,7 +199,14 @@ async def lifespan(app: FastAPI):
 
     logger.info(f"Cronator is running on http://{settings.host}:{settings.port}")
 
-    yield
+    if settings.mcp_enabled:
+        # The MCP session manager owns the task group behind /mcp; without
+        # run() every MCP request fails with "Task group is not initialized",
+        # including in stateless mode.
+        async with mcp_server.session_manager.run():
+            yield
+    else:
+        yield
 
     # Shutdown — registered as `app.shutdown` event by uvicorn.
     # Order matters:
@@ -812,6 +820,17 @@ async def health_check():
     # Return 503 if any component is degraded
     status_code = 200 if checks["status"] == "healthy" else 503
     return JSONResponse(content=checks, status_code=status_code)
+
+
+# MCP endpoint for agents (see app/mcp_server.py). Mounted LAST and at "/":
+# the sub-app registers its route at /mcp itself, so mounting it under a
+# /mcp prefix would move the endpoint to /mcp/mcp (and 307-redirect the
+# canonical path). "/" makes it a catch-all, which is only safe because
+# every real route above is already registered — anything unmatched falls
+# through to the MCP app, which 404s it. McpAuthMiddleware inside guards
+# the /mcp paths and passes everything else through untouched.
+if settings.mcp_enabled:
+    app.mount("/", build_mcp_app())
 
 
 if __name__ == "__main__":

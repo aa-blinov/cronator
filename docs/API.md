@@ -99,6 +99,21 @@ in the audit log (`/api/scripts/{id}/audit`).
 
 Use the token on any REST endpoint with `Authorization: Bearer ctk_…` instead of `-u admin:password`. Tokens carry admin rights over the API and only SHA-256 hashes are stored. See [Security](SECURITY.md#authentication).
 
+## MCP server (`/mcp`)
+
+The same operations as MCP tools, for agents — mounted into the app
+itself, so it starts and stops with the service (streamable HTTP,
+stateless JSON; `MCP_ENABLED=false` unmounts it). Authentication is the
+REST one: Basic or `Authorization: Bearer ctk_…`. Read tools
+(`list_scripts`, `get_script`, `list_script_templates`,
+`list_executions`, `get_execution`, `health`) accept any authenticated
+user; mutating tools (`create_script`, `update_script`, `run_script`,
+`cancel_execution`, `set_script_enabled`, `delete_script`) require
+admin, tokens included. Environment variable values are never returned —
+only their keys — and logs are tail-truncated. See
+[README](../README.md#mcp-server-for-agents) for a client configuration
+example.
+
 ## Diagnostics & locale
 
 | Method & Path | Auth | Purpose |

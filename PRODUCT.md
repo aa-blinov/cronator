@@ -120,6 +120,12 @@ Confirmed by the code:
   the script row (`last_alert_error`) and the script page, not just the log.
 - Revocable API tokens for automation: `Authorization: Bearer <token>`,
   stored as SHA-256 hashes. Tokens act with admin rights over the REST API.
+- An MCP server at `/mcp` for agents, mounted in-process so it starts and
+  stops with the service: twelve tools covering the same operations as
+  the REST API, under the same Basic/Bearer authentication. Reading is
+  open to `viewer`; creating, updating, running, cancelling, enabling and
+  deleting require `admin`. Environment variable values are never
+  returned — only their keys.
 - Missed-schedule detection: a five-minute sweep compares expected cron
   fires with recorded runs and stores `missed` executions for fires that
   never happened (including the whole window while the app was down).

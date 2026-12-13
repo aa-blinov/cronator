@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     script_git_remote: str = ""
     script_git_repo_dir: str = ""
 
+    # MCP server for agents (streamable HTTP at /mcp, see app/mcp_server.py).
+    # On by default — it is mounted into the FastAPI app, so it starts and
+    # stops with the service. MCP_ENABLED=false is the incident kill switch.
+    mcp_enabled: bool = True
+
     # Directories
     base_dir: Path = Path(__file__).parent.parent
     scripts_dir: Path = Path("./scripts")

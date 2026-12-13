@@ -82,6 +82,9 @@ it is missing. `start.ps1` and `start.bat` are the Windows equivalents.
 - **Drive everything over HTTP.** A REST API with Basic Auth or revocable
   bearer tokens covers the same actions as the interface, and `/health`,
   `/metrics` and `/api/diagnostics` are there for monitoring.
+- **Let an agent drive it too.** An MCP server at `/mcp` exposes the same
+  operations as tools — inspect scripts and runs, create and edit scripts,
+  trigger and cancel executions — under the same authentication.
 - **Never miss a schedule silently.** Fires that happened while the app was
   down are recorded as `missed` executions and surfaced on the dashboard;
   a configurable cap keeps simultaneous scheduled runs from overwhelming a
@@ -143,6 +146,40 @@ The data model has eight tables: `scripts`, `executions`, `artifacts`,
 `script_versions`, `script_audit_log`, `settings`, `users` and
 `user_audit_log`. Every timestamp column is timezone-aware and the code works
 in UTC throughout.
+
+## MCP server for agents
+
+Cronator is also an MCP server. It is mounted into the application itself
+at `/mcp`, so it starts and stops with the service — there is no second
+process to supervise. Transport is streamable HTTP in stateless JSON
+mode, and authentication is the same as the REST API: HTTP Basic, or
+`Authorization: Bearer ctk_…` with an API token. Read tools accept any
+authenticated user including `viewer`; tools that change state require
+`admin` (tokens act as admin over MCP exactly as they do over REST).
+
+Read tools: `list_scripts`, `get_script`, `list_script_templates`,
+`list_executions`, `get_execution`, `health`. Mutating tools (admin):
+`create_script`, `update_script`, `run_script`, `cancel_execution`,
+`set_script_enabled`, `delete_script`. The typical agent loop is create →
+run → poll `get_execution` for the logs → fix with `update_script` →
+run again. Environment variable **values** are never returned by any
+tool — only their keys — and log output is tail-truncated. Scripts an
+agent creates start disabled; `run_script` runs them on demand, and
+`set_script_enabled` puts them on the schedule. Set `MCP_ENABLED=false`
+to unmount the endpoint; it is on by default.
+
+Point an MCP client at it:
+
+```json
+{
+  "mcpServers": {
+    "cronator": {
+      "url": "http://localhost:8080/mcp",
+      "headers": { "Authorization": "Bearer ctk_…" }
+    }
+  }
+}
+```
 
 ## Configuration
 

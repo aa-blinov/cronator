@@ -127,6 +127,7 @@ async def test_client(test_engine, db_session, monkeypatch) -> AsyncGenerator[As
     import app.api.settings
     import app.database
     import app.main
+    import app.mcp_server
     import app.services.api_token_service
     import app.services.backup_service
     import app.services.cleanup_service
@@ -150,6 +151,9 @@ async def test_client(test_engine, db_session, monkeypatch) -> AsyncGenerator[As
         app.api.settings,
         app.api.scripts,
         app.api.executions,
+        # The MCP tools open their own sessions via this module-level
+        # reference; without patching it they would hit the dev database.
+        app.mcp_server,
     ]
 
     for mod in modules_to_patch:

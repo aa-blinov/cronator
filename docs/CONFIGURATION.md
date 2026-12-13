@@ -78,6 +78,7 @@ has unexpected permissions.
 | Variable     | Default | Notes |
 | ------------- | ------- | ------- |
 | `LOG_FORMAT`  | `human` | `json` switches to one structured JSON object per line (`app/services/json_logging.py`) — recommended for log aggregators |
+| `MCP_ENABLED` | `true`  | The MCP server at `/mcp` for agents (`app/mcp_server.py`), mounted in-process; `false` unmounts it as an incident kill switch |
 | `LOG_LEVEL`   | `INFO`  | Standard Python logging level names |
 
 uvicorn's own access/error loggers are repointed at the same handlers as

@@ -112,6 +112,24 @@ run inside the Docker test container.
   referenced by the tag `hadolint/hadolint-action@v3.1.0`, so the job can
   also break for reasons that have nothing to do with the Dockerfile.
 
+- **The MCP mount is a catch-all and must stay last.** `app.mount("/",
+  build_mcp_app())` in `app/main.py` only works because every real route
+  (`/health` included) is registered before it; move it up and the MCP
+  sub-app swallows them. The sub-app registers its own route at `/mcp`,
+  so mounting it under a `/mcp` prefix instead would move the endpoint to
+  `/mcp/mcp`. Its session manager's `run()` may be called only once per
+  instance: the lifespan owns the single production call, and the stateful
+  MCP tests build a fresh sub-app per test rather than re-running it.
+- **MCP mutations go through the same doors as REST.** Tools delegate to
+  the endpoint functions in `app/api/scripts.py` / `app/api/executions.py`
+  (file writes, versions, audit log, git mirror ride along) and mutating
+  tools enforce `require_admin` in-process. The only hand-rolled paths are
+  `run_script` (the REST endpoint sits behind a rate-limit decorator;
+  MCP runs record `triggered_by="mcp:<user>"`) and `set_script_enabled`,
+  which must still call `scheduler_service.update_job()` like every other
+  schedule-touching path. Never return `environment_vars` values from a
+  tool — keys only.
+
 ## Style / safety rails
 
 - **Comments explain why, never what.** The codebase holds to this, and the
