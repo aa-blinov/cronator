@@ -182,11 +182,16 @@ async def test_mcp_initialize_and_tool_list(test_client, mcp_session, mcp_admin)
         "list_executions",
         "get_execution",
         "health",
+        "wait_for_execution",
+        "diagnostics",
+        "execution_stats",
+        "list_script_versions",
         "create_script",
         "update_script",
         "run_script",
         "cancel_execution",
         "set_script_enabled",
+        "revert_script",
         "delete_script",
     }
 
@@ -198,7 +203,7 @@ async def test_mcp_health_tool(test_client, mcp_session, mcp_admin):
     assert not is_error, health
     assert health["version"] == __version__
     assert health["database"] == "healthy"
-    assert health["tools"] == 12
+    assert health["tools"] == 17
     # The scheduler is not started under ASGITransport (no lifespan), so
     # the tool must report degraded rather than pretend otherwise.
     assert health["status"] == "degraded"
@@ -411,3 +416,203 @@ async def test_mcp_bearer_token_acts_as_admin(test_client, mcp_session, script_f
         headers={"Authorization": "Bearer ctk_revoked-or-never-existed"},
     )
     assert raw.status_code == 401
+
+
+async def test_mcp_wait_for_execution(test_client, mcp_session, mcp_admin, tmp_path, monkeypatch):
+    """wait_for_execution returns the finished run in one call, and reports
+    wait_timed_out instead of raising when the budget expires."""
+    from app.api import scripts as scripts_api
+
+    monkeypatch.setattr(scripts_api.settings, "scripts_dir", tmp_path / "scripts")
+
+    is_error, created = await _call(
+        test_client,
+        mcp_admin,
+        50,
+        "create_script",
+        {"name": "mcp-wait-script", "content": "print('waited for it')\n"},
+    )
+    assert not is_error, created
+    try:
+        is_error, run = await _call(
+            test_client, mcp_admin, 51, "run_script", {"script_id": created["id"]}
+        )
+        assert not is_error, run
+
+        is_error, finished = await _call(
+            test_client,
+            mcp_admin,
+            52,
+            "wait_for_execution",
+            {"execution_id": run["execution_id"], "timeout_seconds": 120},
+        )
+        assert not is_error, finished
+        assert finished["status"] == "success", finished
+        assert finished["wait_timed_out"] is False
+        assert "waited for it" in finished["stdout"]
+    finally:
+        await _call(test_client, mcp_admin, 53, "delete_script", {"script_id": created["id"]})
+
+    is_error, payload = await _call(
+        test_client,
+        mcp_admin,
+        54,
+        "wait_for_execution",
+        {"execution_id": 424242, "timeout_seconds": 1},
+    )
+    assert is_error
+    assert "Execution not found" in payload
+
+
+async def test_mcp_wait_timeout_then_cancel(
+    test_client, mcp_session, mcp_admin, tmp_path, monkeypatch
+):
+    from app.api import scripts as scripts_api
+
+    monkeypatch.setattr(scripts_api.settings, "scripts_dir", tmp_path / "scripts")
+
+    is_error, created = await _call(
+        test_client,
+        mcp_admin,
+        60,
+        "create_script",
+        {"name": "mcp-wait-slow", "content": "import time\ntime.sleep(60)\n"},
+    )
+    assert not is_error, created
+    try:
+        is_error, run = await _call(
+            test_client, mcp_admin, 61, "run_script", {"script_id": created["id"]}
+        )
+        assert not is_error, run
+
+        is_error, pending = await _call(
+            test_client,
+            mcp_admin,
+            62,
+            "wait_for_execution",
+            {"execution_id": run["execution_id"], "timeout_seconds": 1},
+        )
+        assert not is_error, pending
+        assert pending["wait_timed_out"] is True
+        assert pending["status"] in ("pending", "running")
+
+        is_error, cancelled = await _call(
+            test_client, mcp_admin, 63, "cancel_execution", {"execution_id": run["execution_id"]}
+        )
+        assert not is_error, cancelled
+
+        is_error, finished = await _call(
+            test_client,
+            mcp_admin,
+            64,
+            "wait_for_execution",
+            {"execution_id": run["execution_id"], "timeout_seconds": 60},
+        )
+        assert not is_error, finished
+        assert finished["status"] == "cancelled", finished
+        assert finished["wait_timed_out"] is False
+    finally:
+        await _call(test_client, mcp_admin, 65, "delete_script", {"script_id": created["id"]})
+
+
+async def test_mcp_diagnostics_and_execution_stats(
+    test_client, mcp_session, mcp_admin, script_factory, execution_factory
+):
+    script = await script_factory(name="mcp-stats-script")
+    await execution_factory(script_id=script.id, status="success")
+    await execution_factory(script_id=script.id, status="success")
+    await execution_factory(script_id=script.id, status="failed", exit_code=1)
+
+    is_error, stats = await _call(
+        test_client, mcp_admin, 70, "execution_stats", {"script_id": script.id}
+    )
+    assert not is_error, stats
+    assert stats["total_executions"] == 3
+    assert stats["successful"] == 2
+    assert stats["failed"] == 1
+
+    is_error, diag = await _call(test_client, mcp_admin, 71, "diagnostics", {})
+    assert not is_error, diag
+    assert diag["database"]["reachable"] is True
+    assert diag["database"]["script_count"] >= 1
+    # Secrets stay masked through MCP exactly as through REST.
+    assert diag["config"]["secret_key"] == "***"
+    assert "scheduler" in diag and "executor" in diag
+
+
+async def test_mcp_versions_and_revert(
+    test_client, mcp_session, mcp_admin, mcp_viewer, tmp_path, monkeypatch
+):
+    from app.api import scripts as scripts_api
+
+    monkeypatch.setattr(scripts_api.settings, "scripts_dir", tmp_path / "scripts")
+
+    is_error, created = await _call(
+        test_client,
+        mcp_admin,
+        80,
+        "create_script",
+        {
+            "name": "mcp-versioned-script",
+            "content": "print('version one')\n",
+            "environment_vars": "VERSION_SECRET=never-returned\n",
+        },
+    )
+    assert not is_error, created
+    script_id = created["id"]
+    try:
+        is_error, updated = await _call(
+            test_client,
+            mcp_admin,
+            81,
+            "update_script",
+            {
+                "script_id": script_id,
+                "content": "print('version two')\n",
+                "change_summary": "second",
+            },
+        )
+        assert not is_error, updated
+
+        is_error, versions = await _call(
+            test_client, mcp_admin, 82, "list_script_versions", {"script_id": script_id}
+        )
+        assert not is_error, versions
+        assert versions["total"] == 2
+        assert [item["version_number"] for item in versions["items"]] == [2, 1]
+        assert "never-returned" not in json.dumps(versions)
+        for item in versions["items"]:
+            assert "content" not in item and "environment_vars" not in item
+
+        # A viewer may list versions but must not revert.
+        is_error, viewer_versions = await _call(
+            test_client, mcp_viewer, 83, "list_script_versions", {"script_id": script_id}
+        )
+        assert not is_error, viewer_versions
+        is_error, payload = await _call(
+            test_client,
+            mcp_viewer,
+            84,
+            "revert_script",
+            {"script_id": script_id, "version_number": 1},
+        )
+        assert is_error
+        assert "Admin privileges required" in payload
+
+        is_error, reverted = await _call(
+            test_client,
+            mcp_admin,
+            85,
+            "revert_script",
+            {"script_id": script_id, "version_number": 1},
+        )
+        assert not is_error, reverted
+
+        is_error, fetched = await _call(
+            test_client, mcp_admin, 86, "get_script", {"script_id": script_id}
+        )
+        assert not is_error, fetched
+        assert "version one" in fetched["content"]
+        assert "never-returned" not in json.dumps(fetched)
+    finally:
+        await _call(test_client, mcp_admin, 87, "delete_script", {"script_id": script_id})

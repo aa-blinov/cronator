@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tail-truncated. `MCP_ENABLED=false` unmounts the endpoint as an incident
   kill switch. Live-verified end to end over HTTP (create → run →
   logs → update → delete) plus stateless and stateful test suites.
+- **The MCP toolset grew from twelve to seventeen.** `wait_for_execution`
+  waits server-side for a terminal status (with a timeout and a
+  `wait_timed_out` flag) instead of forcing agents to poll;
+  `diagnostics` and `execution_stats` expose the operator snapshot and
+  aggregate counts behind the REST endpoints; `list_script_versions`
+  and admin-only `revert_script` close the safe-iteration loop (roll a
+  bad edit back to a snapshot instead of resending content by hand).
+  All five delegate to the same endpoint functions as REST.
 
 ## [0.2.0] — 2026-12-13
 

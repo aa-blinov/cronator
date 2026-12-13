@@ -17,11 +17,16 @@ EXPECTED_TOOLS = {
     "list_executions",
     "get_execution",
     "health",
+    "wait_for_execution",
+    "diagnostics",
+    "execution_stats",
+    "list_script_versions",
     "create_script",
     "update_script",
     "run_script",
     "cancel_execution",
     "set_script_enabled",
+    "revert_script",
     "delete_script",
 }
 READ_TOOLS = {
@@ -31,6 +36,10 @@ READ_TOOLS = {
     "list_executions",
     "get_execution",
     "health",
+    "wait_for_execution",
+    "diagnostics",
+    "execution_stats",
+    "list_script_versions",
 }
 
 

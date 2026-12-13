@@ -158,11 +158,13 @@ authenticated user including `viewer`; tools that change state require
 `admin` (tokens act as admin over MCP exactly as they do over REST).
 
 Read tools: `list_scripts`, `get_script`, `list_script_templates`,
-`list_executions`, `get_execution`, `health`. Mutating tools (admin):
-`create_script`, `update_script`, `run_script`, `cancel_execution`,
-`set_script_enabled`, `delete_script`. The typical agent loop is create →
-run → poll `get_execution` for the logs → fix with `update_script` →
-run again. Environment variable **values** are never returned by any
+`list_executions`, `get_execution`, `wait_for_execution`, `health`,
+`diagnostics`, `execution_stats`, `list_script_versions`. Mutating
+tools (admin): `create_script`, `update_script`, `run_script`,
+`cancel_execution`, `set_script_enabled`, `revert_script`,
+`delete_script`. The typical agent loop is create → run →
+`wait_for_execution` for the logs → fix with `update_script`
+(or roll back with `revert_script`) → run again. Environment variable **values** are never returned by any
 tool — only their keys — and log output is tail-truncated. Scripts an
 agent creates start disabled; `run_script` runs them on demand, and
 `set_script_enabled` puts them on the schedule. Set `MCP_ENABLED=false`

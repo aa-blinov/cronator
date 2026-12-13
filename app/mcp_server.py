@@ -35,9 +35,11 @@ and keeping them out of transcripts is the whole point of encrypting them
 at rest.
 """
 
+import asyncio
 import base64
 import binascii
 import logging
+import time
 from contextlib import asynccontextmanager
 
 from fastapi import HTTPException
@@ -54,6 +56,7 @@ from app.api import executions as executions_api
 from app.api import scripts as scripts_api
 from app.api.dependencies import require_admin
 from app.database import async_session_maker
+from app.models.execution import ExecutionStatus
 from app.models.script import Script
 from app.schemas.script import ScriptCreate, ScriptUpdate
 
@@ -73,17 +76,26 @@ _IDEMPOTENT_WRITE = ToolAnnotations(
 )
 
 _LOG_TAIL_CHARS = 8000
+_WAIT_POLL_SECONDS = 0.5
+# Everything that is not pending/running will never change again.
+_TERMINAL_STATUSES = frozenset(
+    status.value
+    for status in ExecutionStatus
+    if status not in (ExecutionStatus.PENDING, ExecutionStatus.RUNNING)
+)
 
 mcp_server = MCPServer(
     "cronator",
     version=__version__,
     instructions=(
         "Cronator operates scheduled Python scripts. Typical agent loop: "
-        "list_scripts to find a script, run_script to trigger it, then poll "
-        "get_execution until status is terminal and read its stdout/stderr. "
-        "create_script + update_script edit scripts (new scripts are created "
-        "disabled; enable with set_script_enabled). Environment variable "
-        "values are never returned, only their keys."
+        "list_scripts to find a script, run_script to trigger it, then "
+        "wait_for_execution (or poll get_execution) until status is "
+        "terminal and read its stdout/stderr. create_script + update_script "
+        "edit scripts (new scripts are created disabled; enable with "
+        "set_script_enabled); list_script_versions + revert_script undo a "
+        "bad edit. Environment variable values are never returned, only "
+        "their keys."
     ),
 )
 
@@ -408,6 +420,92 @@ async def health(ctx: Context) -> dict:
     }
 
 
+@mcp_server.tool(annotations=_READ_ONLY)
+async def wait_for_execution(
+    ctx: Context,
+    execution_id: int,
+    timeout_seconds: int = 120,
+    include_logs: bool = True,
+) -> dict:
+    """Wait server-side until an execution reaches a terminal status.
+
+    Then return it (with tail-truncated logs by default).
+
+    Returns wait_timed_out=true with the current state if the timeout
+    expires first — the execution keeps running; call again to keep
+    waiting. timeout_seconds is clamped to 0..3600 (0 = single snapshot).
+    """
+    _username(ctx)
+    timeout = max(0, min(timeout_seconds, 3600))
+    deadline = time.monotonic() + timeout
+    while True:
+        async with _db() as db:
+            result = await _delegate(
+                executions_api.get_execution(execution_id, include_logs=include_logs, db=db)
+            )
+        dump = result.model_dump(mode="json")
+        if include_logs:
+            dump["stdout"] = _truncate_tail(dump.get("stdout"))
+            dump["stderr"] = _truncate_tail(dump.get("stderr"))
+        if result.status in _TERMINAL_STATUSES:
+            return {**dump, "wait_timed_out": False}
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return {**dump, "wait_timed_out": True}
+        await asyncio.sleep(min(_WAIT_POLL_SECONDS, remaining))
+
+
+@mcp_server.tool(annotations=_READ_ONLY)
+async def diagnostics(ctx: Context) -> dict:
+    """Operator snapshot behind REST /api/diagnostics.
+
+    Process, database, scheduler jobs, executor state, masked config
+    and disk.
+
+    Use it when health says degraded or a script fails to start at all.
+    Secrets are masked by the endpoint itself.
+    """
+    from app.api.diagnostics import get_diagnostics
+
+    username = _username(ctx)
+    return await _delegate(get_diagnostics(username=username))
+
+
+@mcp_server.tool(annotations=_READ_ONLY)
+async def execution_stats(ctx: Context, script_id: int | None = None) -> dict:
+    """Aggregate execution counts: total, successful, failed (incl. timeout).
+
+    Also running, success rate and average duration.
+
+    Optionally scoped to one script_id.
+    """
+    _username(ctx)
+    async with _db() as db:
+        result = await _delegate(
+            executions_api.get_execution_stats(
+                script_id=str(script_id) if script_id is not None else None,
+                db=db,
+            )
+        )
+    return result.model_dump(mode="json")
+
+
+@mcp_server.tool(annotations=_READ_ONLY)
+async def list_script_versions(ctx: Context, script_id: int) -> dict:
+    """List a script's version snapshots, newest first.
+
+    Number, timestamp, author, change summary, a 200-char content
+    preview and size.
+
+    Full content of a version is not included — revert_script restores
+    a version without needing it here.
+    """
+    _username(ctx)
+    async with _db() as db:
+        result = await _delegate(scripts_api.list_script_versions(script_id, db=db))
+    return result.model_dump(mode="json")
+
+
 # ---------------------------------------------------------------------------
 # Mutating tools (admin only)
 # ---------------------------------------------------------------------------
@@ -562,6 +660,24 @@ async def set_script_enabled(ctx: Context, script_id: int, enabled: bool) -> dic
             # scheduler silently disagree.
             await scheduler_service.update_job(script)
     return {"script_id": script_id, "enabled": enabled, "changed": changed}
+
+
+@mcp_server.tool(annotations=_DESTRUCTIVE)
+async def revert_script(ctx: Context, script_id: int, version_number: int) -> dict:
+    """Revert a script to one of its earlier versions.
+
+    Restores content, dependencies, python version, cron, timeout
+    and env vars from the snapshot.
+
+    The scheduler job is updated when the schedule changes, and the
+    revert itself is recorded as a new version — history stays linear.
+    """
+    username = await _admin_username(ctx)
+    async with _db() as db:
+        result = await _delegate(
+            scripts_api.revert_to_version(script_id, version_number, db=db, username=username)
+        )
+    return result
 
 
 @mcp_server.tool(annotations=_DESTRUCTIVE)

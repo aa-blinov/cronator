@@ -106,10 +106,15 @@ itself, so it starts and stops with the service (streamable HTTP,
 stateless JSON; `MCP_ENABLED=false` unmounts it). Authentication is the
 REST one: Basic or `Authorization: Bearer ctk_…`. Read tools
 (`list_scripts`, `get_script`, `list_script_templates`,
-`list_executions`, `get_execution`, `health`) accept any authenticated
+`list_executions`, `get_execution`, `wait_for_execution`, `health`,
+`diagnostics`, `execution_stats`, `list_script_versions`) accept any
+authenticated
 user; mutating tools (`create_script`, `update_script`, `run_script`,
-`cancel_execution`, `set_script_enabled`, `delete_script`) require
-admin, tokens included. Environment variable values are never returned —
+`cancel_execution`, `set_script_enabled`, `revert_script`,
+`delete_script`) require
+admin, tokens included. `wait_for_execution` waits server-side for a
+terminal status instead of client polling; `revert_script` restores a
+script version. Environment variable values are never returned —
 only their keys — and logs are tail-truncated. See
 [README](../README.md#mcp-server-for-agents) for a client configuration
 example.
