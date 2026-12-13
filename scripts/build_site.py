@@ -208,11 +208,15 @@ footer {
 .doc-row:first-of-type { border-top: 1px solid var(--border); }
 .doc-row .doc-title { font-weight: 600; min-width: 210px; color: var(--base-content); }
 .doc-row .doc-desc { opacity: 0.75; flex: 1; }
-.doc-row .doc-arrow { color: var(--primary); }
+.doc-row .doc-arrow { color: var(--primary); display: inline-flex; }
 .doc-row:hover { background: var(--base-200); text-decoration: none; }
 .section-title { font-size: 1.9rem; letter-spacing: -0.02em; margin: 4.5rem 0 0.4rem; }
 .section-sub { opacity: 0.8; max-width: 62ch; margin-top: 0; }
-.meta-line { text-align: center; opacity: 0.6; font-size: 0.9rem; margin-top: 1.6rem; }
+.meta-line {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 0.4rem 1.8rem;
+  opacity: 0.6; font-size: 0.9rem; margin-top: 1.6rem; text-align: center;
+}
+footer .foot-item { margin: 0 0.55rem; }
 .nav-inner nav { gap: 0.85rem; font-size: 0.85rem; }
 @media (max-width: 880px) {
   .feat-row { grid-template-columns: 1fr; gap: 1.6rem; margin: 3.5rem 0; }
@@ -300,9 +304,10 @@ def page_shell(title: str, body: str, version: str, nav_links: str) -> str:
 <div class="wrap">
 {body}
 </div>
-<footer>Cronator v{version} · MIT ·
-<a href="{REPO_URL}">GitHub</a> ·
-<a href="{REPO_URL}/releases">Releases</a></footer>
+<footer><span class="foot-item">Cronator v{version}</span>
+<span class="foot-item">MIT</span>
+<a class="foot-item" href="{REPO_URL}">GitHub</a>
+<a class="foot-item" href="{REPO_URL}/releases">Releases</a></footer>
 </body>
 </html>
 """
@@ -317,6 +322,12 @@ def nav_html(pages: list[tuple[str, str]]) -> str:
 CHECK = (
     '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
     '<path d="M2.5 8.5 6 12 13.5 4" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+ARROW = (
+    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+    '<path d="M4 12h15m0 0-6-6m6 6-6 6" stroke="currentColor" stroke-width="2" '
     'stroke-linecap="round" stroke-linejoin="round"/></svg>'
 )
 
@@ -348,7 +359,7 @@ def landing_html(version: str, doc_pages: list[tuple[str, str, str]]) -> str:
     doc_rows = "\n".join(
         f'<a class="doc-row" href="{href}"><span class="doc-title">{label}</span>'
         f'<span class="doc-desc">{DOC_DESCRIPTIONS.get(source_name, "")}</span>'
-        f'<span class="doc-arrow" aria-hidden="true">→</span></a>'
+        f'<span class="doc-arrow" aria-hidden="true">{ARROW}</span></a>'
         for href, label, source_name in doc_pages
         if source_name != "README.md"
     )
@@ -382,8 +393,8 @@ scheduler and the MCP endpoint. PostgreSQL is bundled; an external one
 works too.</p>
 <div class="terminal"><button class="copy-btn" id="copy-quickstart" type="button">Copy</button>
 <pre id="quickstart-code" style="margin:0">{QUICKSTART}</pre></div>
-<p class="meta-line">19 built-in templates · 17 MCP tools · one process,
-no queue · MIT license</p>
+<p class="meta-line"><span>19 built-in templates</span><span>17 MCP tools</span>
+<span>one process, no queue</span><span>MIT license</span></p>
 </section>
 
 <section class="feat-row">
