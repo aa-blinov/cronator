@@ -203,12 +203,13 @@ def doc_title(source: str, fallback: str) -> str:
 
 
 def page_shell(title: str, body: str, version: str, nav_links: str) -> str:
+    full_title = title if title == "Cronator" else f"{title} — Cronator"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} — Cronator</title>
+<title>{full_title}</title>
 <meta name="description" content="Cronator documentation: {title}">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <style>{CSS}</style>

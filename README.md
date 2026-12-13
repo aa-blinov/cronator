@@ -259,7 +259,8 @@ from the default `testpaths`.
 | `alembic/versions/` | The migrations, one linear chain. |
 | `tests/` | The suite, split into `stateless`, `stateful`, `pg` and `ui`. |
 
-The longer reference is in [docs/](docs/README.md):
+The longer reference is in [docs/](docs/README.md) — also published as a
+site at <https://aa-blinov.github.io/cronator/>:
 [architecture](docs/architecture.md),
 [configuration](docs/CONFIGURATION.md),
 [deployment](docs/DEPLOYMENT.md),
