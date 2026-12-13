@@ -1,0 +1,109 @@
+# Cronator is a SINGLETON: the APScheduler job registry, the executor's
+# overlap locks and the SSE replay buffers all live in the one process.
+# Two replicas would fire every cron job twice (see "Scaling limits" in
+# the repo's docs/DEPLOYMENT.md). replicaCount is therefore enforced to
+# 1 by the Deployment template unless allowUnsafeMultipleReplicas is set.
+
+replicaCount: 1
+allowUnsafeMultipleReplicas: false
+
+image:
+  repository: ghcr.io/aa-blinov/cronator
+  # Empty tag defaults to Chart.appVersion (the release the chart was cut for).
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+
+# Port the app listens on inside the pod (PORT env passed to the container).
+port: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: cronator.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Recreate, not RollingUpdate: with one replica and ReadWriteOnce
+# volumes, a rolling update would briefly run two schedulers (or fail
+# to attach the volume). Downtime on upgrade is seconds.
+strategy:
+  type: Recreate
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+podSecurityContext:
+  # cronator is uid/gid 1000 in the image. The entrypoint still starts
+  # as root to fix volume ownership, then drops to that user itself —
+  # which is why no runAsNonRoot appears here.
+  fsGroup: 1000
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+serviceAccount:
+  create: false
+  name: ""
+
+# --- External PostgreSQL (REQUIRED) -------------------------------------
+# The chart ships no database. Point it at a PostgreSQL you run yourself
+# (RDS, Cloud SQL, CNPG, a plain StatefulSet — your choice); asyncpg is
+# the driver in the image, so PostgreSQL is the supported external DB.
+database:
+  # Full DATABASE_URL override; takes precedence over the fields below.
+  # Use this when the password needs URL-encoding or the URL has extra
+  # query parameters. Stored in the chart's Secret either way.
+  url: ""
+  host: ""
+  port: 5432
+  name: cronator
+  username: cronator
+  # Stored in the Secret. Required unless `url` is set.
+  password: ""
+
+# --- Credentials ---------------------------------------------------------
+# adminPassword and secretKey are REQUIRED (template fails without them
+# or without existingSecret): Cronator refuses to run on placeholder
+# secrets, and SECRET_KEY encrypts the SMTP/webhook secrets at rest —
+# losing it loses those credentials.
+auth:
+  adminUsername: admin
+  adminPassword: ""
+  secretKey: ""
+
+# Name of a pre-created Secret holding ADMIN_PASSWORD, SECRET_KEY and
+# DATABASE_URL (and optionally ADMIN_USERNAME). When set, the chart
+# creates no Secret and takes DATABASE_URL from it as-is.
+existingSecret: ""
+
+# Extra non-secret environment variables, e.g. LOG_FORMAT: json.
+env: {}
+
+# Script files, venvs, logs, artifacts and backups live on the pod's
+# filesystem; one PVC is mounted into all five directories via
+# subPaths. Persistence defaults on because script files are only
+# fully durable there (their source is also in the database, but the
+# executor runs the file on disk). ReadWriteOnce + replicaCount 1.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi

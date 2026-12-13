@@ -36,6 +36,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bad edit back to a snapshot instead of resending content by hand).
   All five delegate to the same endpoint functions as REST.
 
+- **Deployment artifacts beyond Compose.** `DATABASE_URL` in
+  `docker-compose.yml` is now overridable (shell/`.env` wins over the
+  bundled-db default), so an external PostgreSQL works without editing
+  the file; the bundled `db` simply idles (skip it with
+  `docker compose up -d --no-deps cronator`). A Swarm stack
+  (`docker-stack.yml`) deploys the published GHCR image against an
+  external PostgreSQL with `replicas: 1` and stop-first updates, and a
+  Helm chart (`charts/cronator/`) deploys one pod against an external
+  PostgreSQL — `Recreate` upgrades, one RWO PVC behind five subPath
+  mounts, template-enforced `replicaCount: 1`, fail-fast on missing
+  secrets. All three encode the same singleton constraint: the
+  in-process scheduler must never run twice against one database.
+
 ## [0.2.0] — 2026-12-13
 
 ### Added

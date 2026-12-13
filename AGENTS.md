@@ -130,6 +130,16 @@ run inside the Docker test container.
   schedule-touching path. Never return `environment_vars` values from a
   tool — keys only.
 
+- **Swarm and Helm must stay singletons.** `docker-stack.yml` pins
+  `replicas: 1` with `order: stop-first`, and the Helm chart fails its
+  own templates when `replicaCount != 1` (unless
+  `allowUnsafeMultipleReplicas` is set on purpose) — two schedulers
+  against one database double-fire every cron job (see "Scaling
+  limits" in `docs/DEPLOYMENT.md`). The chart's image tag defaults to
+  its `appVersion`; bump `version` and `appVersion` in
+  `charts/cronator/Chart.yaml` together on release, and the stack
+  file's `CRONATOR_IMAGE_TAG` default with them.
+
 ## Style / safety rails
 
 - **Comments explain why, never what.** The codebase holds to this, and the

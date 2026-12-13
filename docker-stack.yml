@@ -1,0 +1,94 @@
+# Docker Swarm stack for Cronator against an EXTERNAL PostgreSQL.
+#
+#   export ADMIN_PASSWORD=... SECRET_KEY=...
+#   export DATABASE_URL=postgresql+asyncpg://user:pass@db.example.com:5432/cronator
+#   docker stack deploy -c docker-stack.yml cronator
+#
+# This file is the swarm counterpart of docker-compose.yml's external-DB
+# mode (see docs/DEPLOYMENT.md). Differences that matter under swarm:
+# no build (the published GHCR image is used), no depends_on/env_file/
+# container_name (swarm ignores or rejects them), secrets arrive via
+# deploy-shell environment interpolation (guarded below so a missing
+# variable fails the deploy instead of crashlooping the service), and
+# the database is NOT part of the stack — point DATABASE_URL at a
+# PostgreSQL you run yourself (managed RDS/Cloud SQL, a DB service in
+# another stack on a shared overlay network, ...). Only PostgreSQL is
+# supported externally: asyncpg is the driver in the image.
+#
+# SINGLETON: replicas is pinned to 1 and updates are stop-first. The
+# scheduler lives in-process — a second task, even briefly during a
+# rolling update, would fire every cron job twice. See "Scaling
+# limits" in docs/DEPLOYMENT.md. The named volumes are node-local, so
+# the honest swarm target is a single-node (or placement-pinned)
+# cluster on a bigger host, not a fleet.
+
+services:
+  cronator:
+    image: ghcr.io/aa-blinov/cronator:${CRONATOR_IMAGE_TAG:-0.2.0}
+    environment:
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD in the deploy shell}
+      - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in the deploy shell}
+      - DATABASE_URL=${DATABASE_URL:?set DATABASE_URL to your external PostgreSQL}
+      - PORT=8080
+      - LOG_FORMAT=${LOG_FORMAT:-human}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+    ports:
+      - "${CRONATOR_PORT:-8080}:8080"
+    volumes:
+      - cronator_scripts:/app/scripts
+      - cronator_data:/app/data
+      - cronator_envs:/app/envs
+      - cronator_logs:/app/logs
+      - cronator_backups:/app/backups
+    networks:
+      - cronator-net
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import os,httpx; httpx.get('http://localhost:' + os.getenv('PORT','8080') + '/health')\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      # Hard limit, not a tuning knob: >1 task = duplicate cron fires.
+      replicas: 1
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        parallelism: 1
+        # stop-first: a rolling start-first update would briefly run
+        # two schedulers against the same database.
+        order: stop-first
+      resources:
+        reservations:
+          cpus: "0.25"
+          memory: 512M
+        limits:
+          cpus: "2"
+          memory: 2G
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  cronator-net:
+    driver: overlay
+    # To reach a database service in ANOTHER stack, attach both stacks
+    # to one pre-existing overlay instead, e.g.:
+    #   docker network create -d overlay --attachable cronator-net
+    # and replace the block above with:
+    # cronator-net:
+    #   external: true
+
+volumes:
+  cronator_scripts:
+  cronator_data:
+  cronator_envs:
+  cronator_logs:
+  cronator_backups:

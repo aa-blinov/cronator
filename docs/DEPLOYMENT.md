@@ -26,6 +26,90 @@ Alembic migrations run automatically as part of the app's startup
 — so the container healthcheck passing already implies migrations
 succeeded.
 
+## External PostgreSQL (Compose)
+
+`docker-compose.yml` defaults `DATABASE_URL` to the bundled `db`
+service, but the value is overridable: set `DATABASE_URL` in `.env` (or
+export it in the shell) and Compose uses yours instead:
+
+```bash
+export DATABASE_URL=postgresql+asyncpg://user:password@db.example.com:5432/cronator
+docker compose up -d
+```
+
+The bundled `db` and `db-backup` services still start but sit unused;
+skip them with `docker compose up -d --no-deps cronator` (and
+`docker compose stop db db-backup` if they are already up). Only
+PostgreSQL is a supported external database — `asyncpg` is the driver
+in the image. The database and role must already exist, and the role
+needs rights to create the schema: migrations run automatically on
+app startup, exactly as with the bundled service. The in-app backup
+job and the `db-backup` sidecar's `pg_dump` behave the same against an
+external server; restoring a `pg_dump` file into it works through the
+usual restore endpoint rules (see [Operations](OPERATIONS.md)).
+
+## Docker Swarm
+
+For a small single-host cluster, `docker-stack.yml` (repository root)
+deploys the published GHCR image against an **external** PostgreSQL —
+there is deliberately no database service in the stack:
+
+```bash
+export ADMIN_PASSWORD=... SECRET_KEY=...
+export DATABASE_URL=postgresql+asyncpg://user:pass@db.example.com:5432/cronator
+docker stack deploy -c docker-stack.yml cronator
+```
+
+The three variables are guarded in the stack file, so forgetting one
+fails the deploy instead of crashlooping the service; substitution
+happens in the deploy shell (Docker ≥ 23 `docker stack deploy`). The
+image tag is pinned via `CRONATOR_IMAGE_TAG` (default `0.2.0` — bump
+it per release) and the published port via `CRONATOR_PORT`.
+
+Two properties are load-bearing, not tuning knobs:
+
+- **`replicas: 1` with `order: stop-first`.** The scheduler is
+  in-process (see [Scaling limits](#scaling-limits) below); a second
+  task — even briefly, during a rolling update — would fire every cron
+  job twice. Upgrades therefore stop the old task before starting the
+  new one.
+- **Node-local volumes.** `scripts`, `envs`, `logs`, `data` and
+  `backups` are named volumes, which live on one node. Treat the
+  swarm target as a single bigger host; on a multi-node cluster pin
+  the service with a placement constraint (e.g.
+  `placement.constraints: [node.labels.cronator == true]`) so the
+  volumes stay where the task is.
+
+If your PostgreSQL already runs as a swarm service in another stack,
+join both stacks to one pre-existing attachable overlay network (the
+commented block in `docker-stack.yml` shows how) and use its service
+name as the `DATABASE_URL` host.
+
+## Kubernetes (Helm)
+
+`charts/cronator/` deploys the same single instance to Kubernetes,
+again against an external PostgreSQL — the chart ships no database:
+
+```bash
+helm install cronator ./charts/cronator \
+  --set auth.adminPassword='...' \
+  --set auth.secretKey='...' \
+  --set database.host=postgres.example.com \
+  --set database.password='...'
+```
+
+The same singleton constraints apply and are enforced by the chart:
+`replicaCount` must be 1 (the template fails otherwise unless
+`allowUnsafeMultipleReplicas` is set knowingly), upgrades use a
+`Recreate` strategy, and `scripts`/`envs`/`logs`/`data`/`backups` are
+five `subPath` mounts of one `ReadWriteOnce` PVC. Credentials land in
+a chart-managed Secret (`existingSecret` switches to one you manage,
+which is the right choice beyond local installs); the chart refuses
+to render with empty passwords rather than deploying an instance that
+would refuse to start. Ingress is off by default — enable it and
+terminate TLS there, same as with the reverse proxy below. Full
+value list: `charts/cronator/README.md`.
+
 ## Reverse proxy / TLS
 
 Cronator doesn't terminate TLS itself. Put it behind nginx, Caddy, or

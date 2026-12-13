@@ -29,7 +29,12 @@ services:
     env_file:
       - .env
     environment:
-      - DATABASE_URL=postgresql+asyncpg://cronator:${POSTGRES_PASSWORD}@db:5432/cronator
+      # Bundled-db default; set DATABASE_URL (in .env or the shell) to an
+      # external PostgreSQL URL to use that instead — e.g.
+      # postgresql+asyncpg://user:pass@db.example.com:5432/cronator.
+      # The bundled `db` service then simply idles unused (stop it with
+      # `docker compose up -d --no-deps cronator` if you want it gone).
+      - DATABASE_URL=${DATABASE_URL:-postgresql+asyncpg://cronator:${POSTGRES_PASSWORD}@db:5432/cronator}
     ports:
       # The app binds to $PORT inside the container too (env_file above,
       # consumed by the Dockerfile's CMD and HEALTHCHECK) — mapping to a

@@ -94,7 +94,12 @@ days, open a failed run to read its output, and act.
 The deployment is the Compose stack in `docker-compose.yml`: the app,
 PostgreSQL, and a backup service that is a shell loop rather than app code.
 Five directories are bind-mounted from the host, `scripts`, `envs`, `logs`,
-`data` and `backups`. The people who operate the deployment are on the same
+`data` and `backups`. The same image also ships as a Swarm stack
+(`docker-stack.yml`) and a Helm chart (`charts/cronator/`), both pointed
+at an external PostgreSQL and both pinned to a single instance — the
+scheduler is in-process, so a second instance would double-fire every
+cron job; that constraint is enforced in the artifacts, not just
+documented. The people who operate the deployment are on the same
 team as the people who write the scripts.
 
 ## Capabilities and Constraints

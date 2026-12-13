@@ -41,6 +41,13 @@ and the password you set, and starts the scheduler.
 | `db` | PostgreSQL 16, with a health check the app waits for on startup. |
 | `db-backup` | A shell loop that dumps the database at 02:00 and prunes archives older than `BACKUP_RETENTION_DAYS`. |
 
+Other deployment shapes — an **external PostgreSQL** instead of the bundled
+one (set `DATABASE_URL`), a **Docker Swarm** stack (`docker-stack.yml`), or
+the **Helm chart** (`charts/cronator/`) — are covered in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). All three keep the image a
+singleton on purpose: the scheduler lives in the process, so exactly one
+instance may run against a database.
+
 Without Docker, on SQLite:
 
 ```bash

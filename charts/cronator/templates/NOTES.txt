@@ -1,0 +1,12 @@
+Cronator {{ .Chart.AppVersion }} is installing as a SINGLE instance.
+
+Cronator's scheduler lives in its one process, so the chart pins
+replicaCount to 1 and upgrades with a Recreate strategy on purpose —
+see "Scaling limits" in docs/DEPLOYMENT.md before trying to scale it.
+
+You pointed the chart at an external PostgreSQL; migrations run on
+startup. Reach the UI through your Service or Ingress, then sign in
+with the admin credentials from your values / existing Secret.
+
+MCP agents connect to <service>/mcp with the same Basic or Bearer
+credentials as the REST API.
