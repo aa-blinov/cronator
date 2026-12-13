@@ -149,12 +149,16 @@
     <div class="glass-card rounded-xl p-6">
         <h3 class="text-lg font-semibold mb-4">{{ t("API Tokens") }}</h3>
         <p class="text-xs text-base-content/70 mb-4">
-            {{ t("Revocable credentials for scripts and API calls. Only a hash is stored — copy the token when it is created.") }}
+            {{ t("Revocable credentials for scripts and API calls. Only a hash is stored — copy the token when it is created. Full-access tokens act as admin; read-only tokens can read but never change anything.") }}
         </p>
         <form id="token-create-form" class="flex flex-wrap gap-2 mb-4">
             <input type="text" name="name" required minlength="2" maxlength="100"
                    placeholder="{{ t('Token name') }}" class="input input-bordered input-sm flex-1 min-w-[180px]"
                    aria-label="{{ t('Token name') }}">
+            <select name="mode" class="select select-bordered select-sm" aria-label="{{ t('Token access') }}">
+                <option value="admin">{{ t("Full access (admin)") }}</option>
+                <option value="read-only">{{ t("Read-only") }}</option>
+            </select>
             <button type="submit" class="btn btn-sm btn-primary">{{ t("Create Token") }}</button>
         </form>
         <div id="new-token-box" class="hidden mb-4 p-3 rounded-lg bg-base-200">
@@ -722,8 +726,8 @@
             list.innerHTML = tokens.map(t => `
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-base-200">
                     <div class="min-w-0">
-                        <div class="font-medium">${escapeHtml(t.name)} ${t.revoked_at ? `<span class="badge badge-ghost badge-xs">revoked</span>` : `<span class="badge badge-success badge-xs">active</span>`}</div>
-                        <div class="text-xs text-base-content/70">${escapeHtml(t.prefix)}… · created ${escapeHtml((t.created_at || '').slice(0, 10))} · last used ${t.last_used_at ? escapeHtml(t.last_used_at.slice(0, 16)) : 'never'}</div>
+                        <div class="font-medium">${escapeHtml(t.name)} ${t.revoked_at ? `<span class="badge badge-ghost badge-xs">revoked</span>` : `<span class="badge badge-success badge-xs">active</span>`} ${t.mode === 'read-only' ? `<span class="badge badge-warning badge-xs">read-only</span>` : ''}</div>
+                        <div class="text-xs text-base-content/70">${escapeHtml(t.prefix)}… · created ${escapeHtml((t.created_at || '').slice(0, 10))} by ${escapeHtml(t.created_by || '')} · last used ${t.last_used_at ? escapeHtml(t.last_used_at.slice(0, 16)) : 'never'}${t.revoked_at && t.revoked_by ? ` · revoked by ${escapeHtml(t.revoked_by)}` : ''}</div>
                     </div>
                     ${t.revoked_at ? '' : `<button type="button" class="btn btn-xs btn-error btn-outline" onclick="revokeToken(${t.id})">Revoke</button>`}
                 </div>
@@ -749,12 +753,14 @@
     if (tokenForm) {
         tokenForm.addEventListener('submit', async (event) => {
             event.preventDefault();
-            const name = new FormData(tokenForm).get('name');
+            const formData = new FormData(tokenForm);
+            const name = formData.get('name');
+            const mode = formData.get('mode') || 'admin';
             try {
                 const response = await fetch('/api/tokens', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ name }),
+                    body: JSON.stringify({ name, mode }),
                 });
                 const data = await response.json();
                 if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);

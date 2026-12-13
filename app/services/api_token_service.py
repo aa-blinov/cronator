@@ -27,8 +27,18 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-async def create_token(name: str, created_by: str) -> tuple[ApiToken, str]:
-    """Create a token. The plaintext is returned once and never stored."""
+TOKEN_MODES = ("admin", "read-only")
+
+
+async def create_token(name: str, created_by: str, mode: str = "admin") -> tuple[ApiToken, str]:
+    """Create a token. The plaintext is returned once and never stored.
+
+    mode="read-only" issues a credential that authenticates like any
+    other (reads, MCP read tools, /health) but fails require_admin —
+    for monitoring integrations that must not be able to mutate.
+    """
+    if mode not in TOKEN_MODES:
+        raise ValueError(f"invalid token mode {mode!r}: expected one of {TOKEN_MODES}")
     plain = TOKEN_PREFIX + secrets.token_urlsafe(TOKEN_BYTES)
     async with async_session_maker() as db:
         row = ApiToken(
@@ -36,6 +46,7 @@ async def create_token(name: str, created_by: str) -> tuple[ApiToken, str]:
             token_hash=_hash(plain),
             prefix=plain[:12],
             created_by=created_by,
+            mode=mode,
         )
         db.add(row)
         await db.commit()
@@ -48,6 +59,9 @@ async def verify_token(plain: str) -> str | None:
 
     Revoked and unknown tokens are indistinguishable to the caller — no
     oracle for token existence. last_used_at is written on each success.
+    The actor prefix carries the token's mode (api-token: = admin,
+    api-token-ro: = read-only) so require_admin can enforce it via
+    user_is_admin without a second lookup per request.
     """
     if not plain.startswith(TOKEN_PREFIX):
         return None
@@ -66,6 +80,8 @@ async def verify_token(plain: str) -> str | None:
 
         token.last_used_at = datetime.now(UTC)
         await db.commit()
+        if token.mode == "read-only":
+            return f"api-token-ro:{token.name}"
         return f"api-token:{token.name}"
 
 
@@ -76,13 +92,18 @@ async def list_tokens() -> list[ApiToken]:
         return list(result.scalars().all())
 
 
-async def revoke_token(token_id: int) -> bool:
-    """Revoke a token by id. Returns False when the id does not exist."""
+async def revoke_token(token_id: int, revoked_by: str | None = None) -> bool:
+    """Revoke a token by id. Returns False when the id does not exist.
+
+    revoked_by is recorded on first revocation only — re-revoking an
+    already-revoked token must not rewrite who killed it first.
+    """
     async with async_session_maker() as db:
         token = await db.get(ApiToken, token_id)
         if token is None:
             return False
         if token.revoked_at is None:
             token.revoked_at = datetime.now(UTC)
+            token.revoked_by = revoked_by
             await db.commit()
         return True

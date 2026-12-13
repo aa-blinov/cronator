@@ -418,6 +418,28 @@ async def test_mcp_bearer_token_acts_as_admin(test_client, mcp_session, script_f
     assert raw.status_code == 401
 
 
+async def test_mcp_readonly_token_reads_but_cannot_mutate(test_client, mcp_session):
+    """A read-only scoped token authenticates for read tools and is
+    refused by require_admin inside the mutating ones."""
+    from app.services.api_token_service import create_token
+
+    _, plain = await create_token("mcp-ro-monitor", created_by="test", mode="read-only")
+    auth = f"Bearer {plain}"
+
+    is_error, listed = await _call(test_client, auth, 42, "list_scripts", {})
+    assert not is_error, listed
+
+    is_error, payload = await _call(
+        test_client,
+        auth,
+        43,
+        "create_script",
+        {"name": "ro-must-fail", "content": "print(1)\n"},
+    )
+    assert is_error
+    assert "Admin privileges required" in payload
+
+
 async def test_mcp_wait_for_execution(test_client, mcp_session, mcp_admin, tmp_path, monkeypatch):
     """wait_for_execution returns the finished run in one call, and reports
     wait_timed_out instead of raising when the budget expires."""

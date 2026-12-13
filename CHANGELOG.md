@@ -49,6 +49,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   secrets. All three encode the same singleton constraint: the
   in-process scheduler must never run twice against one database.
 
+### Security
+
+- **Script `environment_vars` values no longer reach non-admins.**
+  REST script/version reads blanked the field for viewers (it previously
+  returned decrypted secrets to any authenticated user), the version
+  page hides its env block from non-admins, and the rule is the same one
+  the MCP tools already applied (keys only, never values).
+- **Scoped API tokens.** Tokens are now issued as full-access (admin,
+  the historical default) or read-only (authenticates for reads, fails
+  every mutation — for monitoring integrations). New `mode` column
+  (migration `o8p9q0r1s2t3`, existing tokens stay full-access) plus
+  `revoked_by`; creation and revocation are logged with the actor.
+- **Session cookie `Secure` behind TLS.** Set whenever the request is
+  https directly or via `X-Forwarded-Proto`, mirroring the HSTS rule —
+  the token no longer travels over plain-HTTP hops inside a perimeter.
+- **Password hashing raised to OWASP's floor** (PBKDF2-HMAC-SHA256
+  200k → 600k iterations; stored hashes carry their own count, so old
+  passwords keep verifying), and `ADMIN_PASSWORD` under 8 characters is
+  now a hard startup error instead of a warning.
+- **Secret files.** `ADMIN_PASSWORD_FILE`, `SECRET_KEY_FILE` and
+  `DATABASE_URL_FILE` feed the config from Docker/Kubernetes secret
+  volumes; an unreadable `*_FILE` fails startup rather than falling back.
+- **Pinned, verified build.** Dockerfile base/tool images are pinned by
+  digest; the Node.js runtime comes from a checksum-verified tarball
+  (no more curl|bash setup script) and the Oracle Instant Client zip
+  is SHA-256-verified. Release images gain explicit SBOM/provenance
+  attestations, and CI runs a blocking pip-audit over the frozen lock.
+- **Dependency sweep.** python-multipart, cryptography, starlette/
+  fastapi, mako, pydantic-settings, python-dotenv, aiosmtplib, anyio
+  and certifi upgraded until `pip-audit` reports no known
+  vulnerabilities in the locked tree.
+- **Closed-perimeter operation.** `UV_INDEX_URL` / `UV_NO_INDEX` for
+  offline script environments, `MCP_ALLOWED_HOSTS` to enable MCP
+  DNS-rebinding protection, a hardened Compose override
+  (`docker-compose.hardened.yml`: read-only rootfs, dropped
+  capabilities, no-new-privileges), and a "Closed perimeter" section
+  in `docs/DEPLOYMENT.md` (image mirroring/transfer, no-egress
+  runtime checklist, residual risks).
+
 ## [0.2.0] — 2026-12-13
 
 ### Added

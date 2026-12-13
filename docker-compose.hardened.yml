@@ -1,0 +1,35 @@
+# Hardened Compose override for closed-perimeter installs:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.hardened.yml up -d
+#
+# The root filesystem goes read-only and the container drops every
+# Linux capability except the three the entrypoint genuinely needs
+# (CHOWN/FOWNER to fix volume ownership, SETUID/SETGID for gosu to
+# drop to the cronator user). Everything the app writes already
+# lives on the bind mounts from docker-compose.yml (scripts, envs,
+# logs, data, backups); the only other writable paths it needs are
+# /tmp (restore uploads, sandboxed runs) and uv's cache, redirected
+# into the envs mount below. Scripts that write elsewhere in the
+# container will fail loudly instead of silently — that is the point.
+#
+# This does NOT sandbox scripts from each other or from the app's
+# data directories: they still run as the cronator user with the
+# app's filesystem view. For filesystem isolation of script
+# processes, enable the Landlock sandbox in Settings as well.
+
+services:
+  cronator:
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+      - SETUID
+      - SETGID
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    environment:
+      - UV_CACHE_DIR=/app/envs/.uv-cache

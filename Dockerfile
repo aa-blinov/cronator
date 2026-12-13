@@ -1,11 +1,17 @@
+# Base images and tool downloads are pinned by digest/checksum
+# (resolved 2026-12-13) so the build is reproducible and can be
+# mirrored into a closed perimeter (docker save/load or a private
+# registry). Bump deliberately: update digests, rebuild, and
+# re-verify the download checksums below when you do.
+
 # Build stage
-FROM python:3.12-slim AS builder
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS builder
 
 # Install uv & git (needed for GitPython in tests)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 /uv /usr/local/bin/uv
 
 # Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -40,7 +46,7 @@ RUN if [ "$INSTALL_DEV" = "true" ]; then \
     fi
 
 # Build CSS stage
-FROM node:25-slim AS css-builder
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370 AS css-builder
 
 WORKDIR /app
 
@@ -56,7 +62,7 @@ RUN --mount=type=cache,target=/root/.npm \
 
 
 # Runtime stage
-FROM python:3.12-slim
+FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # Install dependencies for Oracle client, uv, git, gosu, and nodejs
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -65,6 +71,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     wget \
     unzip \
+    xz-utils \
     libnsl2 \
     libaio1t64 \
     gcc \
@@ -73,14 +80,32 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl-dev \
     python3-dev \
     build-essential \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Oracle Instant Client Basic Lite
+# Node.js runtime (for scripts that shell out to it) from a pinned,
+# checksum-verified tarball — no curl|bash setup script. Bump
+# NODE_VERSION and NODE_SHA256 together from
+# https://nodejs.org/dist/v<VERSION>/SHASUMS256.txt.
+ARG NODE_VERSION=20.20.2
+ARG NODE_SHA256=df770b2a6f130ed8627c9782c988fda9669fa23898329a61a871e32f965e007d
+RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" -o /tmp/node.tar.xz \
+    && echo "${NODE_SHA256}  /tmp/node.tar.xz" | sha256sum -c - \
+    && mkdir -p /usr/local/lib/nodejs \
+    && tar -xJf /tmp/node.tar.xz -C /usr/local/lib/nodejs --strip-components=1 \
+    && ln -s /usr/local/lib/nodejs/bin/node /usr/local/bin/node \
+    && ln -s /usr/local/lib/nodejs/bin/npm /usr/local/bin/npm \
+    && ln -s /usr/local/lib/nodejs/bin/npx /usr/local/bin/npx \
+    && rm -f /tmp/node.tar.xz
+
+# Install Oracle Instant Client Basic Lite. Oracle serves only the
+# unversioned "latest" zip; the pinned checksum (23.26, resolved
+# 2026-12-13) is what stops a silent substitution. If Oracle rotates
+# the zip this build fails loudly — recompute, bump, rebuild.
+ARG ORACLE_CLIENT_SHA256=c36bd3c341cf194fed0a1b71cbd66bfcd37a9d12e1bcfb2c841def272bc9446a
 RUN mkdir -p /usr/lib/instantclient/lib && \
     cd /tmp && \
     curl -o instantclient-basiclite.zip https://download.oracle.com/otn_software/linux/instantclient/instantclient-basiclite-linuxx64.zip -SL && \
+    echo "${ORACLE_CLIENT_SHA256}  instantclient-basiclite.zip" | sha256sum -c - && \
     unzip instantclient-basiclite.zip && \
     mv instantclient*/* /usr/lib/instantclient/lib/ && \
     rm -rf /tmp/* && \
@@ -96,7 +121,7 @@ RUN mkdir -p /usr/lib/instantclient/lib && \
     ln -s /lib64/ld-linux-x86-64.so.2 /usr/lib/ld-linux-x86-64.so.2 || true && \
     ln -s /lib/x86_64-linux-gnu/libaio.so.1t64 /lib/x86_64-linux-gnu/libaio.so.1 || true
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 /uv /usr/local/bin/uv
 
 # Create non-root user
 RUN useradd --create-home --shell /bin/bash cronator

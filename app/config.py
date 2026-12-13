@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     # On by default — it is mounted into the FastAPI app, so it starts and
     # stops with the service. MCP_ENABLED=false is the incident kill switch.
     mcp_enabled: bool = True
+    # Comma-separated Host header allowlist for /mcp DNS-rebinding
+    # protection. Empty keeps the protection off (the endpoint requires
+    # verified credentials on every request); set it when the public
+    # hostname(s) are known and fixed.
+    mcp_allowed_hosts: str = ""
 
     # Directories
     base_dir: Path = Path(__file__).parent.parent
@@ -90,6 +95,15 @@ class Settings(BaseSettings):
                     f"value. Generate a real secret and set it before starting."
                 )
 
+        # Hard floor (not a warning): with login lockout as the only
+        # throttle, a short admin password is brute-forceable inside
+        # one lockout window reset. Mirrors the placeholder rule above.
+        if len(self.admin_password) < 8:
+            raise ValueError(
+                "ADMIN_PASSWORD must be at least 8 characters long. "
+                "Generate a long random password before starting."
+            )
+
         if not suppress_config_warnings:
             if not self.database_url or str(self.database_url).startswith("sqlite"):
                 warnings.warn(
@@ -103,12 +117,6 @@ class Settings(BaseSettings):
             if len(self.secret_key) < 32:
                 warnings.warn(
                     "SECRET_KEY is too short; set a strong random value (32+ chars).",
-                    stacklevel=2,
-                )
-
-            if len(self.admin_password) < 8:
-                warnings.warn(
-                    "ADMIN_PASSWORD is too short; set a strong admin password (8+ chars).",
                     stacklevel=2,
                 )
 
@@ -143,6 +151,35 @@ class Settings(BaseSettings):
 
     # UV settings
     uv_path: str = "uv"  # path to uv executable
+    # Package index for script virtualenvs. Empty = uv's default (PyPI).
+    # Set UV_INDEX_URL to an internal mirror in a closed perimeter, or
+    # UV_NO_INDEX=true to install only from the local uv cache.
+    uv_index_url: str = ""
+    uv_no_index: bool = False
+
+    @model_validator(mode="before")
+    @classmethod
+    def _apply_secret_files(cls, data):
+        """Honor <FIELD>_FILE for the sensitive fields (Docker secrets,
+        Kubernetes secret volumes): the file's content wins over env.
+
+        A *_FILE that is set but unreadable is a hard error, never a
+        silent fallback to a weaker source — falling back to a
+        placeholder would be worse than refusing to start.
+        """
+        if not isinstance(data, dict):
+            return data
+        for field in ("admin_password", "secret_key", "database_url"):
+            file_var = f"{field.upper()}_FILE"
+            path = os.getenv(file_var)
+            if not path:
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data[field] = f.read().strip()
+            except OSError as exc:
+                raise ValueError(f"{file_var} points to an unreadable file: {path}") from exc
+        return data
 
     def ensure_directories(self) -> None:
         """Create required directories if they don't exist."""

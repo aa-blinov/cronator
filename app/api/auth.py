@@ -72,6 +72,10 @@ async def login_submit(
         max_age=SESSION_COOKIE_MAX_AGE,
         httponly=True,
         samesite="lax",
+        # Secure whenever TLS is in play (direct or via the terminating
+        # proxy): without it the session token would also travel over
+        # any plain-HTTP hop inside the perimeter.
+        secure=_request_is_https(request),
     )
     return response
 
@@ -87,8 +91,20 @@ async def logout(request: Request) -> RedirectResponse:
         logger.info("session: logged out via /logout")
 
     response = RedirectResponse("/login", status_code=303)
-    response.delete_cookie(SESSION_COOKIE_NAME)
+    response.delete_cookie(SESSION_COOKIE_NAME, secure=_request_is_https(request))
     return response
+
+
+def _request_is_https(request: Request) -> bool:
+    """True for direct TLS and for TLS terminated at a trusted proxy.
+
+    Mirrors the HSTS decision in SecurityHeadersMiddleware: the app
+    itself serves plain HTTP and expects a TLS-terminating proxy in
+    front, so X-Forwarded-Proto counts when it says https.
+    """
+    if request.url.scheme == "https":
+        return True
+    return request.headers.get("x-forwarded-proto", "").lower() == "https"
 
 
 def _render_login(request: Request, error: str | None = None) -> HTMLResponse:

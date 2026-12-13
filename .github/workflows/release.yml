@@ -64,6 +64,8 @@ jobs:
             --platform linux/amd64 \
             --tag ghcr.io/aa-blinov/cronator:${{ steps.version.outputs.version }} \
             --tag ghcr.io/aa-blinov/cronator:latest \
+            --sbom=true \
+            --provenance=true \
             --push \
             .
 

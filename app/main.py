@@ -514,7 +514,7 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     (and any other non-primitive pydantic puts in there) to a plain string.
     """
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "detail": "Validation error",
             "errors": jsonable_encoder(exc.errors()),
@@ -553,6 +553,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     html_page_route = not request.url.path.startswith("/api/")
     if exc.status_code == status.HTTP_403_FORBIDDEN and html_page_route:
         return request.app.state.templates.TemplateResponse(
+            request,
             "error.html",
             {
                 "request": request,
@@ -564,6 +565,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         )
     if exc.status_code == status.HTTP_404_NOT_FOUND and html_page_route:
         return request.app.state.templates.TemplateResponse(
+            request,
             "error.html",
             {
                 "request": request,

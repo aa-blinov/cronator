@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import require_admin
+from app.api.dependencies import require_admin, user_is_admin, verify_credentials
 from app.api.rate_limit import rate_limit
 from app.config import get_settings
 from app.database import get_db
@@ -41,6 +41,25 @@ router = APIRouter()
 settings = get_settings()
 
 
+async def _redact_env_vars(items, username: object) -> None:
+    """Blank environment_vars on read models for non-admin callers.
+
+    Script env vars hold operator secrets (DB passwords, API keys) —
+    encrypted at rest, but a viewer-role login must not be able to read
+    the decrypted values back through the API, same rule the MCP
+    get_script tool already applies (keys only, never values). The
+    isinstance guard covers direct in-process calls (tests, internal
+    services) where FastAPI never injected the Depends sentinel: those
+    callers are trusted code, and MCP additionally strips env itself.
+    """
+    if not isinstance(username, str):
+        return
+    if await user_is_admin(username):
+        return
+    for item in items:
+        item.environment_vars = ""
+
+
 @router.get("/templates")
 async def list_script_templates():
     """Return built-in script templates for the new-script picker."""
@@ -54,6 +73,7 @@ async def list_scripts(
     enabled: bool | None = None,
     search: str | None = None,
     db: AsyncSession = Depends(get_db),
+    username: str = Depends(verify_credentials),
 ):
     """List all scripts with pagination."""
     query = select(Script)
@@ -106,6 +126,8 @@ async def list_scripts(
 
         items.append(script_data)
 
+    await _redact_env_vars(items, username)
+
     return ScriptList(
         items=items,
         total=total,
@@ -119,6 +141,7 @@ async def list_scripts(
 async def get_script(
     script_id: int,
     db: AsyncSession = Depends(get_db),
+    username: str = Depends(verify_credentials),
 ):
     """Get a script by ID."""
     result = await db.execute(select(Script).where(Script.id == script_id))
@@ -145,6 +168,8 @@ async def get_script(
 
     script_data.next_run_at = scheduler_service.get_next_run_time(script.id)
     script_data.last_alert_at = script.last_alert_at
+
+    await _redact_env_vars([script_data], username)
 
     return script_data
 
@@ -1092,6 +1117,7 @@ async def get_script_version(
     script_id: int,
     version_number: int,
     db: AsyncSession = Depends(get_db),
+    username: str = Depends(verify_credentials),
 ):
     """Get a specific version of a script."""
 
@@ -1106,7 +1132,9 @@ async def get_script_version(
     if not version:
         raise HTTPException(status_code=404, detail="Version not found")
 
-    return ScriptVersionRead.model_validate(version)
+    result = ScriptVersionRead.model_validate(version)
+    await _redact_env_vars([result], username)
+    return result
 
 
 @router.post("/{script_id}/revert/{version_number}")

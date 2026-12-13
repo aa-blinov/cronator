@@ -13,8 +13,10 @@ from app.database import async_session_maker
 from app.models.user import User
 from app.models.user_audit_log import UserAuditLog
 
-# PBKDF2-HMAC-SHA256 with 200_000 iterations and a 32-byte salt.
-ITERATIONS = 200_000
+# PBKDF2-HMAC-SHA256 with 600_000 iterations (OWASP's current floor for
+# this KDF) and a 32-byte salt. Stored hashes carry their own iteration
+# count, so raising this only strengthens newly-written passwords.
+ITERATIONS = 600_000
 SALT_BYTES = 32
 DKLEN = 32
 

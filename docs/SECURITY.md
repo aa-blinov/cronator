@@ -18,17 +18,25 @@ account that doesn't depend on it.
 - The session cookie is `HttpOnly`, `SameSite=Lax`, valid 7 days; the
   server stores only the SHA-256 of the token (`auth_sessions` table),
   so a leaked database dump cannot be replayed as sessions. `POST
-  /logout` deletes the session server-side.
+  /logout` deletes the session server-side. The cookie is also `Secure`
+  whenever TLS is in play — directly or via `X-Forwarded-Proto: https`
+  from the terminating proxy — so it never travels over a plain-HTTP
+  hop inside the perimeter.
 - The REST API (`/api/*`) still accepts HTTP Basic Auth for scripts and
   API clients; plain HTML routes accept it too (for API-style tooling
   pointed at a page) but an anonymous browser gets a 303 to `/login`
   instead of the Basic Auth popup.
-- `Authorization: Bearer ctk_…` is an alternative for the REST API.
-  Tokens are admin-level credentials (there are no scoped token roles),
-  created and revoked from Settings → API Tokens. Only the SHA-256 hash
-  is stored, so a leaked database dump cannot be replayed as a token;
-  revoking takes effect on the next request. Tokens do not work on HTML
-  page routes — those still use the session cookie or Basic Auth.
+- `Authorization: Bearer ctk_…` is an alternative for the REST API and
+  the MCP endpoint. Tokens are issued in one of two modes from
+  Settings → API Tokens: **full-access** (admin rights, the historical
+  default) or **read-only** (authenticates for reads — REST GETs, MCP
+  read tools — but fails the admin check on every mutation; meant for
+  monitoring/automation credentials that must not be able to change
+  anything). Only the SHA-256 hash is stored, so a leaked database dump
+  cannot be replayed as a token; revoking takes effect on the next
+  request and records who revoked it. Creation and revocation are
+  logged with the acting username. Tokens do not work on HTML page
+  routes — those still use the session cookie or Basic Auth.
 - Expired sessions are purged lazily on read and swept by the daily
   03:00 maintenance job.
 - There is no second factor for password login. If the instance is
@@ -78,7 +86,11 @@ first place. A DB-backed user is only let through if `role == "admin"`;
 anything else gets a `403`.
 
 What a `viewer` **can** do: view scripts, executions, logs, live streams,
-settings, diagnostics — anything behind a `GET`.
+settings, diagnostics — anything behind a `GET`. One deliberate
+exception: script `environment_vars` **values** are never returned to a
+viewer (REST responses blank the field; the MCP tools return key names
+only) — the values are operator secrets, and read-only access does not
+need them.
 
 What a `viewer` **cannot** do: create/edit/delete/run/duplicate/revert a
 script, cancel or delete an execution, change any setting, restore a
@@ -147,6 +159,10 @@ writing them to the `settings` table. The key is derived from `SECRET_KEY`
   before this change are re-encrypted on the next startup. The audit log
   redacts this field and the git mirror never writes it out, but rotating
   `SECRET_KEY` makes old values unreadable — re-enter them afterward.
+  Values also never leave the admin boundary at read time: REST
+  responses blank `environment_vars` for non-admin callers, the version
+  page hides the block from non-admins, and MCP tools return key names
+  only — to any role.
 
 Non-sensitive settings (theme, locale, default timeout, display timezone,
 concurrency cap) are stored as plaintext — there's nothing there worth
@@ -209,6 +225,14 @@ registered before exception handlers so error responses get them too.
 
 Static assets (CodeMirror, fonts) are self-hosted rather than loaded from a
 CDN, so the CSP doesn't need to allow third-party script/style origins.
+
+Supply chain: the Docker build pins base/tool images by digest and
+verifies SHA-256 for the Node.js and Oracle Instant Client downloads;
+CI runs `pip-audit` over the frozen lockfile and fails on known
+vulnerabilities, and release images carry SBOM/provenance attestations
+(`docker buildx imagetools inspect ghcr.io/aa-blinov/cronator:<version>`
+shows them). See [Deployment → Closed perimeter](DEPLOYMENT.md#closed-perimeter-no-egress)
+for mirror/air-gap operation.
 
 ## Reporting
 

@@ -140,6 +140,24 @@ run inside the Docker test container.
   `charts/cronator/Chart.yaml` together on release, and the stack
   file's `CRONATOR_IMAGE_TAG` default with them.
 
+- **`environment_vars` values never cross the admin boundary.** REST
+  script/version reads redact the field for non-admins
+  (`_redact_env_vars` in `app/api/scripts.py`), the version page gates
+  its env block on `is_admin`, and MCP tools return key names only.
+  Any new surface that serializes a callback must apply the same rule.
+- **API token modes are load-bearing strings.** `verify_token` returns
+  `api-token-ro:<name>` for read-only tokens and `user_is_admin` keys
+  off that prefix — rename one without the other and read-only tokens
+  silently become admin. Token create/revoke must stay logged with the
+  actor (`revoked_by` on the row).
+- **Supply chain is pinned; bump deliberately.** Dockerfile images are
+  digest-pinned and downloads (Node tarball, Oracle zip)
+  checksum-verified — a red build on checksum mismatch is the pin
+  working, not a bug: recompute, bump, rebuild. CI runs `pip-audit`
+  over the frozen lock and blocks on findings; upgrade flagged
+  packages with `uv lock --upgrade-package <name>` and re-audit
+  before release.
+
 ## Style / safety rails
 
 - **Comments explain why, never what.** The codebase holds to this, and the

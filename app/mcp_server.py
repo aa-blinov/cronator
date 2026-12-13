@@ -55,6 +55,7 @@ from app import __version__
 from app.api import executions as executions_api
 from app.api import scripts as scripts_api
 from app.api.dependencies import require_admin
+from app.config import get_settings
 from app.database import async_session_maker
 from app.models.execution import ExecutionStatus
 from app.models.script import Script
@@ -177,18 +178,33 @@ class McpAuthMiddleware:
         await self.app(scope, receive, send)
 
 
+def _transport_security() -> TransportSecuritySettings:
+    """DNS-rebinding posture for /mcp, from MCP_ALLOWED_HOSTS.
+
+    Protection assumes a configured public hostname; Cronator behind a
+    reverse proxy often has none worth pinning, and the endpoint is not
+    ambient-authority (McpAuthMiddleware demands verified credentials on
+    every request, and the app-wide CSRF origin guard still applies to
+    browser requests) — so it stays off until the operator lists the
+    hosts they serve the endpoint under, which turns it on.
+    """
+    hosts = [h.strip() for h in get_settings().mcp_allowed_hosts.split(",") if h.strip()]
+    if not hosts:
+        return TransportSecuritySettings(enable_dns_rebinding_protection=False)
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=hosts,
+        allowed_origins=["*"],
+    )
+
+
 def build_mcp_app() -> McpAuthMiddleware:
     """The ASGI app mounted at "/" in app.main; its route is /mcp itself."""
     streamable_app = mcp_server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
-        # DNS-rebinding protection assumes a configured public hostname;
-        # Cronator sits behind an operator's reverse proxy and has none.
-        # The endpoint is not ambient-authority: McpAuthMiddleware demands
-        # verified Basic/Bearer credentials on every request, and the
-        # app-wide CSRF origin guard still applies to browser requests.
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        transport_security=_transport_security(),
     )
     return McpAuthMiddleware(streamable_app)
 
@@ -274,13 +290,18 @@ async def list_scripts(
     Source code and env values are omitted; use get_script for one
     script's code.
     """
-    _username(ctx)
+    username = _username(ctx)
     per_page = max(1, min(per_page, 100))
     page = max(1, page)
     async with _db() as db:
         result = await _delegate(
             scripts_api.list_scripts(
-                page=page, per_page=per_page, enabled=enabled, search=search, db=db
+                page=page,
+                per_page=per_page,
+                enabled=enabled,
+                search=search,
+                db=db,
+                username=username,
             )
         )
     return {
@@ -297,9 +318,9 @@ async def get_script(ctx: Context, script_id: int) -> dict:
 
     environment_vars values are never returned — only their keys.
     """
-    _username(ctx)
+    username = _username(ctx)
     async with _db() as db:
-        result = await _delegate(scripts_api.get_script(script_id, db=db))
+        result = await _delegate(scripts_api.get_script(script_id, db=db, username=username))
     return _script_summary(result, include_content=True)
 
 
@@ -599,7 +620,7 @@ async def update_script(
 
     async with _db() as db:
         await _delegate(scripts_api.update_script(script_id, data, db=db, username=username))
-        result = await _delegate(scripts_api.get_script(script_id, db=db))
+        result = await _delegate(scripts_api.get_script(script_id, db=db, username=username))
     return _script_summary(result, include_content=False)
 
 

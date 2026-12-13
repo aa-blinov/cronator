@@ -122,7 +122,8 @@
             <textarea id="code-viewer">{{ version.content }}</textarea>
         </div>
 
-        {% if version.environment_vars %}
+        {# Env values are operator secrets: admins only, same rule as the REST API redaction. #}
+        {% if version.environment_vars and is_admin %}
         <div class="glass-card rounded-xl p-6 mt-6">
             <h3 class="text-lg font-semibold mb-4">{{ t("Environment Variables") }}</h3>
             <pre class="log-output text-xs p-3 rounded bg-base-300">{{ version.environment_vars }}</pre>

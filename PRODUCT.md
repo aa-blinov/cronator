@@ -124,7 +124,8 @@ Confirmed by the code:
   failure alert throttled to one per hour. Alert *delivery* failures land on
   the script row (`last_alert_error`) and the script page, not just the log.
 - Revocable API tokens for automation: `Authorization: Bearer <token>`,
-  stored as SHA-256 hashes. Tokens act with admin rights over the REST API.
+  stored as SHA-256 hashes, in a full-access (admin) or read-only mode;
+  read-only tokens authenticate for reads and fail every mutation.
 - An MCP server at `/mcp` for agents, mounted in-process so it starts and
   stops with the service: seventeen tools covering the same operations
   as the REST API, under the same Basic/Bearer authentication. Reading is
@@ -148,7 +149,8 @@ Confirmed by the code:
   user management. `environment_vars` values are redacted in the audit log.
 - Script environment variables are Fernet-encrypted at rest in both
   `scripts` and `script_versions`, so a database dump does not carry the
-  operator's DB passwords or API keys in plaintext.
+  operator's DB passwords or API keys in plaintext — and the values are
+  never returned to non-admin API callers or by any MCP tool.
 - English and Russian server-rendered pages: the stored locale selects a
   translation catalog for navigation, tables, forms and cards on every
   page; a few inert data labels and JavaScript-generated strings stay

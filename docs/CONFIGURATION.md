@@ -79,13 +79,24 @@ has unexpected permissions.
 | ------------- | ------- | ------- |
 | `LOG_FORMAT`  | `human` | `json` switches to one structured JSON object per line (`app/services/json_logging.py`) — recommended for log aggregators |
 | `MCP_ENABLED` | `true`  | The MCP server at `/mcp` for agents (`app/mcp_server.py`), mounted in-process; `false` unmounts it as an incident kill switch |
+| `MCP_ALLOWED_HOSTS` | `""` | Comma-separated `Host` allowlist enabling DNS-rebinding protection for `/mcp`; empty (default) leaves protection off — the endpoint still requires verified credentials on every request |
 | `LOG_LEVEL`   | `INFO`  | Standard Python logging level names |
+| `UV_INDEX_URL` | `""`   | Package index for script virtualenvs (e.g. an internal mirror in a closed perimeter); empty = uv's default PyPI |
+| `UV_NO_INDEX` | `false` | `true` makes uv install only from the local cache — offline venv rebuilds in a closed perimeter |
 
 uvicorn's own access/error loggers are repointed at the same handlers as
 the rest of the app at import time (`app/main.py`) — without this, HTTP
 access lines never reached `cronator.log` or the JSON format regardless of
 `LOG_FORMAT`, since uvicorn's CLI configures those loggers with
 `propagate=False` before the app module is even imported.
+
+`ADMIN_PASSWORD`, `SECRET_KEY` and `DATABASE_URL` can alternatively be
+supplied from files via `ADMIN_PASSWORD_FILE`, `SECRET_KEY_FILE` and
+`DATABASE_URL_FILE` (Docker secrets, Kubernetes secret volumes): the
+file's content wins over the plain environment variable, and a set but
+unreadable `*_FILE` fails startup rather than silently falling back.
+`ADMIN_PASSWORD` must also be at least 8 characters — shorter is a hard
+startup error, not a warning.
 
 ### Docker Compose only (not read by the app)
 

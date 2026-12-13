@@ -110,6 +110,60 @@ would refuse to start. Ingress is off by default — enable it and
 terminate TLS there, same as with the reverse proxy below. Full
 value list: `charts/cronator/README.md`.
 
+## Closed perimeter (no egress)
+
+For air-gapped or otherwise egress-free networks, the moving parts are:
+bring the image in, keep package installs inside, and keep secrets out
+of plain environment variables where your platform supports files.
+
+**Image.** Build (or pull the GHCR release) in a connected zone, then
+transfer it: `docker save cronator:<version> | <transfer> | docker load`
+on the perimeter host, or mirror it into your private registry. Point
+the deployment at the mirror — Swarm via `CRONATOR_IMAGE` (see
+`docker-stack.yml`), Helm via `image.repository`, Compose by tagging
+the loaded image `cronator:...` per your build. The Dockerfile pins
+every base/tool image by digest and verifies SHA-256 for the Node.js
+and Oracle downloads, so a mirrored build is reproducible; a checksum
+mismatch failing the build is the pin working. Release images carry
+SBOM/provenance attestations (`docker buildx imagetools inspect`).
+
+**Package installs.** Script virtualenvs are built by `uv` at first
+run. With no egress, either point `UV_INDEX_URL` at your internal
+mirror (Nexus/Artifactory/devpi/…) so installs resolve inside, or set
+`UV_NO_INDEX=true` and pre-seed the uv cache / existing `envs` volume
+in the transfer bundle. Python interpreters for non-default script
+versions download on first use into `envs/.python` — pre-seed by
+running each version once before cutting egress, or stick to the
+image's Python 3.12. The app itself needs no egress at runtime: no
+telemetry, no update checks, fonts/editor are vendored. Optional
+outbound integrations (SMTP, webhook URLs, the scripts git remote)
+are operator-configured endpoints — point them at internal services
+or disable them.
+
+**Secrets.** `ADMIN_PASSWORD`, `SECRET_KEY` and `DATABASE_URL` can be
+supplied from files (`*_FILE`) for Docker secrets / Kubernetes secret
+volumes instead of plain env — see
+[Configuration](CONFIGURATION.md#logging). Issue **read-only** API
+tokens to monitoring integrations instead of full-access ones
+(Settings → API Tokens); creation and revocation record the actor.
+`SECRET_KEY` stays outside the database by design: backup dumps carry
+only Fernet ciphertext, so protect the key itself separately.
+
+**Hardened Compose.** `docker-compose.hardened.yml` layers a
+read-only root filesystem, `cap_drop: ALL` (keeping only the
+entrypoint's CHOWN/SETUID/SETGID/FOWNER), `no-new-privileges` and a
+tmpfs `/tmp` over the standard stack — bind-mounted data stays
+writable, everything else is immutable at runtime. Note the limits
+honestly: scripts still run as the app user with the app's filesystem
+view. Combine with the Landlock sandbox in Settings for filesystem
+isolation of script processes; network/CPU/memory per script remain
+unrestricted regardless (see [Security](SECURITY.md#script-execution-model)).
+
+**TLS.** Terminate at your internal proxy as usual; the session
+cookie turns `Secure` automatically behind `X-Forwarded-Proto: https`,
+and HSTS applies. For the MCP endpoint, set `MCP_ALLOWED_HOSTS` when
+the public hostname is fixed to enable DNS-rebinding protection.
+
 ## Reverse proxy / TLS
 
 Cronator doesn't terminate TLS itself. Put it behind nginx, Caddy, or

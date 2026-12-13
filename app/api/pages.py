@@ -35,14 +35,14 @@ async def _get_user_theme() -> str:
 
 
 async def _is_admin(username: str) -> bool:
-    """Same rule as require_admin (app/api/dependencies.py), for templates:
-    a user with no matching User row is the legacy env-fallback admin.
-    Used to hide/disable action buttons a viewer would just get a 403 on —
-    the API-level require_admin gate is still the actual enforcement."""
-    from app.services.user_service import get_user
+    """Template-facing wrapper over the canonical rule in dependencies.
 
-    user = await get_user(username)
-    return user is None or user.role == "admin"
+    Used to hide/disable action buttons a viewer would just get a 403
+    on — the API-level require_admin gate is still the enforcement.
+    """
+    from app.api.dependencies import user_is_admin
+
+    return await user_is_admin(username)
 
 
 settings = get_settings()
@@ -199,6 +199,7 @@ async def dashboard(
     )
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "dashboard.html",
         {
             "request": request,
@@ -260,6 +261,7 @@ async def scripts_list(
     scripts = result.scalars().all()
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "scripts.html",
         {
             "request": request,
@@ -290,6 +292,7 @@ async def script_new(
 ):
     """New script page — editing-only, no reason for a viewer to land here."""
     return request.app.state.templates.TemplateResponse(
+        request,
         "script_editor.html",
         {
             "request": request,
@@ -366,6 +369,7 @@ async def script_detail(
     success_rate = (success_count / total_execs * 100) if total_execs > 0 else 0
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "script_detail.html",
         {
             "request": request,
@@ -418,6 +422,7 @@ async def script_edit(
             content = "# Error reading script file"
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "script_editor.html",
         {
             "request": request,
@@ -461,6 +466,7 @@ async def script_version_detail(
         raise HTTPException(status_code=404, detail="Version not found")
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "script_version.html",
         {
             "request": request,
@@ -529,6 +535,7 @@ async def executions_list(
     scripts = scripts_result.scalars().all()
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "executions.html",
         {
             "request": request,
@@ -573,6 +580,7 @@ async def execution_detail(
         raise HTTPException(status_code=404, detail="Execution not found")
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "execution_detail.html",
         {
             "request": request,
@@ -611,6 +619,7 @@ async def settings_page(
     from app.services.settings_service import settings_service as _settings_service
 
     return request.app.state.templates.TemplateResponse(
+        request,
         "settings.html",
         {
             "request": request,
@@ -645,6 +654,7 @@ async def users_page(
 
     users = await list_users()
     return request.app.state.templates.TemplateResponse(
+        request,
         "users.html",
         {
             "request": request,

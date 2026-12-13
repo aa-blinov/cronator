@@ -66,7 +66,7 @@ def test_alembic_upgrade_head_on_fresh_sqlite(tmp_path):
     }
     missing = expected - tables
     assert not missing, f"tables missing after upgrade head: {missing}"
-    assert version == "n7o8p9q0r1s2", f"schema not at head, got: {version}"
+    assert version == "o8p9q0r1s2t3", f"schema not at head, got: {version}"
 
 
 def test_downgrade_base_and_reupgrade_roundtrip(tmp_path):

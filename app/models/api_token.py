@@ -20,6 +20,12 @@ class ApiToken(Base):
     # UI, useless as a credential.
     prefix: Mapped[str] = mapped_column(String(12), nullable=False)
     created_by: Mapped[str] = mapped_column(String(100), nullable=False)
+    # "admin" (full rights, the historical default) or "read-only"
+    # (passes authentication, fails require_admin everywhere).
+    mode: Mapped[str] = mapped_column(
+        String(20), default="admin", server_default="admin", nullable=False
+    )
+    revoked_by: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -107,18 +107,30 @@ async def verify_credentials(
     return credentials.username
 
 
-async def require_admin(username: str = Depends(verify_credentials)) -> str:
-    """Like verify_credentials, but additionally requires the admin role.
+async def user_is_admin(username: str) -> bool:
+    """The one admin-rule every layer shares (REST, pages, MCP, redaction).
 
     A username with no matching User row (the legacy env-fallback path —
     which only ADMIN_USERNAME/ADMIN_PASSWORD can authenticate as) is
     treated as admin: that account is the one F21 seeds as admin in the
     first place, and there's no "viewer" concept without a User table.
+    Read-only API tokens authenticate as ``api-token-ro:<name>`` and are
+    never admin; full tokens as ``api-token:<name>`` are.
     """
+    if username.startswith("api-token-ro:"):
+        return False
+    if username.startswith("api-token:"):
+        return True
+
     from app.services.user_service import get_user
 
     user = await get_user(username)
-    if user is not None and user.role != "admin":
+    return user is None or user.role == "admin"
+
+
+async def require_admin(username: str = Depends(verify_credentials)) -> str:
+    """Like verify_credentials, but additionally requires the admin role."""
+    if not await user_is_admin(username):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin privileges required",
@@ -172,10 +184,7 @@ async def page_admin(username: str = Depends(page_user)) -> str:
     """The HTML equivalent of require_admin: admins only, others land on
     their own pages (a 403 page for a known viewer, the login page for
     an anonymous visitor)."""
-    from app.services.user_service import get_user
-
-    user = await get_user(username)
-    if user is not None and user.role != "admin":
+    if not await user_is_admin(username):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin privileges required",

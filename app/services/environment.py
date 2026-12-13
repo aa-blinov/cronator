@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 import shutil
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -64,6 +65,23 @@ class EnvironmentService:
         # a script's own process, never its environment-setup subprocess.
         self._active_processes: set[asyncio.subprocess.Process] = set()
 
+    def _uv_env(self) -> dict[str, str] | None:
+        """Subprocess env additions for uv: the configured package index.
+
+        None (inherit) when nothing is configured, so default installs
+        keep uv's own PyPI behaviour. In a closed perimeter point
+        UV_INDEX_URL at the internal mirror, or UV_NO_INDEX=true to
+        install only from the local uv cache (offline venv rebuilds).
+        """
+        extra: dict[str, str] = {}
+        if settings.uv_index_url:
+            extra["UV_INDEX_URL"] = settings.uv_index_url
+        if settings.uv_no_index:
+            extra["UV_NO_INDEX"] = "true"
+        if not extra:
+            return None
+        return {**os.environ, **extra}
+
     @asynccontextmanager
     async def _tracked_subprocess(self, *cmd: str):
         """create_subprocess_exec wrapper that registers the process for
@@ -72,6 +90,7 @@ class EnvironmentService:
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            env=self._uv_env(),
         )
         self._active_processes.add(process)
         try:

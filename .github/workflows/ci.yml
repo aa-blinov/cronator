@@ -54,6 +54,7 @@ jobs:
             echo "BACKUP_RETENTION_DAYS=7" >> .env
           fi
       - run: docker compose -f docker-compose.yml config --quiet
+      - run: docker compose -f docker-compose.yml -f docker-compose.hardened.yml config --quiet
       - run: docker compose -f docker-compose.test.yml config --quiet
 
   # ------------------------------------------------------------------
@@ -70,6 +71,27 @@ jobs:
           # intent in our Dockerfile; we only fail on ERRORs.
           failure-threshold: error
           dockerfile: Dockerfile
+
+  # ------------------------------------------------------------------
+  # Dependency vulnerability audit — pip-audit over the frozen lock.
+  # Blocks on findings: the tree is kept clean by upgrading (see the
+  # 2026-12 sweep that fixed python-multipart/starlette/cryptography).
+  # ------------------------------------------------------------------
+  supply-chain:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: pip install uv
+      - name: Audit locked dependencies
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt --output-file /tmp/requirements-audit.txt
+          pip install pip-audit
+          pip-audit -r /tmp/requirements-audit.txt
 
   # ------------------------------------------------------------------
   # Test suite — runs the project's Docker-based test stack

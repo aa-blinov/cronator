@@ -97,7 +97,7 @@ in the audit log (`/api/scripts/{id}/audit`).
 | `POST /api/tokens`       | admin | Create `{ "name": "ci-nightly" }`; the response includes the plaintext token **once** |
 | `DELETE /api/tokens/{id}`| admin | Revoke; the row stays with `revoked_at` set |
 
-Use the token on any REST endpoint with `Authorization: Bearer ctk_…` instead of `-u admin:password`. Tokens carry admin rights over the API and only SHA-256 hashes are stored. See [Security](SECURITY.md#authentication).
+Use the token on any REST endpoint with `Authorization: Bearer ctk_…` instead of `-u admin:password`. Tokens are created in `mode: "admin"` (full rights, the default) or `mode: "read-only"` (reads succeed, every mutation answers 403 — for monitoring integrations), and only SHA-256 hashes are stored. Creation and revocation record the acting user. See [Security](SECURITY.md#authentication).
 
 ## MCP server (`/mcp`)
 
