@@ -142,6 +142,84 @@ footer {
   opacity: 0.7; font-size: 0.9rem;
 }
 .badge-row img { vertical-align: middle; margin: 0 0.25rem; }
+::selection { background: var(--primary); color: var(--primary-content); }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: oklch(82.901% 0.031 222.959 / 0.25); border-radius: 5px; }
+::-webkit-scrollbar-track { background: var(--base-200); }
+.hero h1 {
+  font-size: clamp(2.6rem, 6vw, 4.25rem); line-height: 1.08; letter-spacing: -0.03em;
+  text-wrap: balance; max-width: 16ch; margin-left: auto; margin-right: auto;
+}
+.hero p.lede { max-width: 58ch; }
+.browser-frame {
+  border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+  margin: 2.5rem auto 0; max-width: 1020px; background: var(--base-200);
+  animation: rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.frame-bar {
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--border); background: var(--base-200);
+}
+.frame-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--base-300); }
+.frame-url {
+  margin-left: 0.6rem; font-family: "JetBrains Mono", monospace; font-size: 0.78rem;
+  color: var(--base-content); opacity: 0.75; background: var(--base-300);
+  padding: 0.2rem 0.8rem; border-radius: 9999px;
+}
+.browser-frame img { display: block; width: 100%; }
+.terminal {
+  position: relative; background: var(--base-300); border: 1px solid var(--border);
+  border-radius: 16px; padding: 1.4rem 1.6rem; text-align: left;
+  font-family: "JetBrains Mono", monospace; font-size: 0.9rem; line-height: 1.75;
+  overflow-x: auto; max-width: 760px; margin: 0 auto;
+}
+.terminal .prompt { color: var(--primary); user-select: none; }
+.terminal .comment { opacity: 0.55; }
+.copy-btn {
+  position: absolute; top: 0.7rem; right: 0.7rem; cursor: pointer;
+  background: var(--base-200); color: var(--base-content); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.3rem 0.8rem; font-size: 0.8rem; font-family: inherit;
+}
+.copy-btn:hover { border-color: var(--primary); color: var(--primary); }
+.feat-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3.5rem; align-items: center;
+  margin: 5.5rem 0;
+}
+.feat-row h2 { font-size: 1.9rem; letter-spacing: -0.02em; line-height: 1.2; margin: 0 0 1rem; }
+.feat-row p { opacity: 0.85; max-width: 52ch; }
+.feat-row ul { list-style: none; padding: 0; margin: 1.4rem 0 0; }
+.feat-row li { display: flex; gap: 0.6rem; align-items: flex-start; margin: 0.55rem 0; }
+.feat-row li svg { flex: none; margin-top: 0.3rem; color: var(--primary); }
+.feat-shot {
+  width: 100%; border-radius: 16px; border: 1px solid var(--border); display: block;
+}
+.doc-row {
+  display: flex; align-items: baseline; gap: 1rem; padding: 1.05rem 0.25rem;
+  border-bottom: 1px solid var(--border); color: var(--base-content);
+}
+.doc-row:hover .doc-title { color: var(--primary); }
+.terminal .s { color: oklch(74.229% 0.133 311.379); }
+.terminal .t { color: var(--primary); }
+.doc-row:first-of-type { border-top: 1px solid var(--border); }
+.doc-row .doc-title { font-weight: 600; min-width: 210px; color: var(--base-content); }
+.doc-row .doc-desc { opacity: 0.75; flex: 1; }
+.doc-row .doc-arrow { color: var(--primary); }
+.doc-row:hover { background: var(--base-200); text-decoration: none; }
+.section-title { font-size: 1.9rem; letter-spacing: -0.02em; margin: 4.5rem 0 0.4rem; }
+.section-sub { opacity: 0.8; max-width: 62ch; margin-top: 0; }
+.meta-line { text-align: center; opacity: 0.6; font-size: 0.9rem; margin-top: 1.6rem; }
+.nav-inner nav { gap: 0.85rem; font-size: 0.85rem; }
+@media (max-width: 880px) {
+  .feat-row { grid-template-columns: 1fr; gap: 1.6rem; margin: 3.5rem 0; }
+  .doc-row { flex-wrap: wrap; }
+  .doc-row .doc-title { min-width: 0; }
+  .copy-btn { position: static; display: block; margin-bottom: 0.7rem; }
+}
 """
 
 
@@ -236,85 +314,157 @@ def nav_html(pages: list[tuple[str, str]]) -> str:
     return "".join(links)
 
 
-FEATURES = [
-    (
-        "Scheduled Python scripts",
-        "Five-field cron in UTC, one APScheduler job per script, retries "
-        "and overlap protection per script.",
-    ),
-    (
-        "An environment per script",
-        "Each script gets its own uv virtualenv with its own Python "
-        "version and pinned packages — no shared-env conflicts.",
-    ),
-    (
-        "History and live logs",
-        "Every run is stored with status, output, exit code and "
-        "duration. Watch stdout over SSE while it runs.",
-    ),
-    (
-        "Alerts that reach you",
-        "SMTP and webhook notifications on failure or success, "
-        "throttled, with delivery errors surfaced on the script page.",
-    ),
-    (
-        "Agents welcome",
-        "An MCP server at /mcp exposes the same operations as tools "
-        "under the same authentication — 17 tools, viewer-safe reads.",
-    ),
-    (
-        "Production shapes",
-        "Bundled PostgreSQL, external database, Docker Swarm stack "
-        "and a Helm chart — one pinned, verifiable image.",
-    ),
-]
+CHECK = (
+    '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">'
+    '<path d="M2.5 8.5 6 12 13.5 4" stroke="currentColor" stroke-width="2" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
+
+
+def _checks(items: list[str]) -> str:
+    return "<ul>" + "".join(f"<li>{CHECK}<span>{item}</span></li>" for item in items) + "</ul>"
+
+
+QUICKSTART = """\
+<span class="prompt">$</span> git clone https://github.com/aa-blinov/cronator.git
+<span class="prompt">$</span> cd cronator &amp;&amp; cp .env.example .env
+<span class="comment"># then set ADMIN_PASSWORD, SECRET_KEY, POSTGRES_PASSWORD</span>
+<span class="prompt">$</span> docker compose pull &amp;&amp; docker compose up -d
+<span class="comment"># open http://localhost:8080</span>"""
+
+MCP_SNIPPET = """{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"cronator"</span>: {
+      <span class="s">"url"</span>: <span class="t">"http://localhost:8080/mcp"</span>,
+      <span class="s">"headers"</span>: {
+        <span class="s">"Authorization"</span>: <span class="t">"Bearer ctk_…"</span>
+      }
+    }
+  }
+}"""
 
 
 def landing_html(version: str, doc_pages: list[tuple[str, str, str]]) -> str:
-    cards = "\n".join(
-        f'<div class="card"><h3>{head}</h3><p>{text}</p></div>' for head, text in FEATURES
-    )
-    docs = "\n".join(
-        f'<div class="card"><h3><a href="{href}">{label}</a></h3>'
-        f"<p>{DOC_DESCRIPTIONS.get(source_name, '')}</p></div>"
+    doc_rows = "\n".join(
+        f'<a class="doc-row" href="{href}"><span class="doc-title">{label}</span>'
+        f'<span class="doc-desc">{DOC_DESCRIPTIONS.get(source_name, "")}</span>'
+        f'<span class="doc-arrow" aria-hidden="true">→</span></a>'
         for href, label, source_name in doc_pages
+        if source_name != "README.md"
     )
     body = f"""
 <section class="hero">
-<h1>Cronator</h1>
-<p class="lede">Your recurring Python automations, on a schedule —
-each in its own environment, every run recorded and watchable.</p>
+<h1>Python scripts on a schedule. Watched while they run.</h1>
+<p class="lede">Cronator gives every script its own virtualenv and cron
+time, runs it as its own process, and keeps the record — status, output,
+failures — in one place.</p>
+<p>
+<a class="btn primary" href="#quickstart">Get started</a>
+<a class="btn" href="docs.html">Documentation</a>
+<a class="btn" href="{REPO_URL}">GitHub</a>
+</p>
 <p class="badge-row">
 <a href="{REPO_URL}/actions/workflows/ci.yml"><img alt="CI"
 src="{REPO_URL}/actions/workflows/ci.yml/badge.svg"></a>
 <a href="{REPO_URL}/releases/tag/v{version}"><img alt="Release v{version}"
 src="https://img.shields.io/github/v/release/aa-blinov/cronator"></a>
 </p>
-<p>
-<a class="btn primary" href="#quickstart">Quick start</a>
-<a class="btn" href="docs.html">Documentation</a>
-<a class="btn" href="{REPO_URL}">GitHub</a>
-</p>
+<div class="browser-frame">
+<div class="frame-bar"><span class="frame-dot"></span><span class="frame-dot"></span>
+<span class="frame-dot"></span><span class="frame-url">localhost:8080</span></div>
+<img src="assets/screenshots/dashboard.png" alt="Cronator dashboard">
+</div>
 </section>
-<img class="screenshot-main" src="assets/screenshots/dashboard.png"
-     alt="Cronator dashboard">
-<section><h2>What it does</h2><div class="grid">{cards}</div></section>
-<section><h2>See it</h2><div class="shots">
-<img src="assets/screenshots/editor.png" alt="Script editor">
-<img src="assets/screenshots/executions.png" alt="Execution history">
-<img src="assets/screenshots/settings.png" alt="Settings">
-</div></section>
-<section id="quickstart"><h2>Quick start</h2>
-<div class="quickstart"><pre>git clone {REPO_URL}.git
-cd cronator
-cp .env.example .env   # set ADMIN_PASSWORD, SECRET_KEY, POSTGRES_PASSWORD
-docker compose pull
-docker compose up -d   # http://localhost:8080</pre></div>
-<p style="text-align:center">External PostgreSQL, Swarm and Helm:
-<a href="DEPLOYMENT.html">deployment guide</a> ·
-agent-executable version: <a href="AGENT_DEPLOYMENT.html">runbook</a></p>
+
+<section><h2 class="section-title" id="quickstart">Up in two commands</h2>
+<p class="section-sub">One process serves the interface, the REST API, the
+scheduler and the MCP endpoint. PostgreSQL is bundled; an external one
+works too.</p>
+<div class="terminal"><button class="copy-btn" id="copy-quickstart" type="button">Copy</button>
+<pre id="quickstart-code" style="margin:0">{QUICKSTART}</pre></div>
+<p class="meta-line">19 built-in templates · 17 MCP tools · one process,
+no queue · MIT license</p>
 </section>
-<section><h2>Documentation</h2><div class="grid">{docs}</div></section>
+
+<section class="feat-row">
+<div>
+<h2>Write it in the browser. Schedule it in UTC.</h2>
+<p>A friendly editor with live test runs, version snapshots on every
+save, and dependencies resolved by uv before anything touches disk.
+Each script keeps its own Python version and package set.</p>
+{
+        _checks(
+            [
+                "Test runs never put a draft on the schedule by surprise",
+                "Revert any version in one click when an edit goes wrong",
+                "Retries, overlap protection and timeouts per script",
+            ]
+        )
+    }
+</div>
+<img class="feat-shot" src="assets/screenshots/editor.png" alt="Script editor">
+</section>
+
+<section class="feat-row">
+<img class="feat-shot" src="assets/screenshots/executions.png" alt="Execution history">
+<div>
+<h2>When it breaks, you see it first.</h2>
+<p>The dashboard puts failed today and silent-for-a-week scripts at the
+top. Every run — including the skipped, cancelled and missed ones —
+is stored with its output and exit code.</p>
+{
+        _checks(
+            [
+                "Live logs over SSE while a run is going",
+                "Missed schedules recorded after downtime, not vanished",
+                "SMTP and webhook alerts, delivery errors shown on the script",
+            ]
+        )
+    }
+</div>
+</section>
+
+<section class="feat-row">
+<div>
+<h2>An agent can run your scheduler.</h2>
+<p>The MCP server at <code>/mcp</code> exposes the same operations as
+tools — inspect, create, run, wait, revert — under the same Basic or
+Bearer authentication. Secrets never come back through a tool:
+environment variable values stay on the server.</p>
+{
+        _checks(
+            [
+                "Read tools open to viewer; mutations need admin",
+                "Full-access or read-only API tokens, revocable any time",
+                "Runs are attributed: triggered_by shows mcp:&lt;user&gt;",
+            ]
+        )
+    }
+</div>
+<div class="terminal"><pre style="margin:0">{MCP_SNIPPET}</pre></div>
+</section>
+
+<section>
+<h2 class="section-title">Documentation</h2>
+<p class="section-sub">The same markdown that lives in the repository,
+rendered. Start with deployment if you just want it running.</p>
+{doc_rows}
+</section>
+<script>
+(function () {{
+  var btn = document.getElementById('copy-quickstart');
+  var code = document.getElementById('quickstart-code');
+  if (!btn || !code) return;
+  btn.addEventListener('click', function () {{
+    var text = code.innerText.replace(/\\$ /g, '');
+    if (navigator.clipboard) {{
+      navigator.clipboard.writeText(text);
+      btn.textContent = 'Copied';
+      setTimeout(function () {{ btn.textContent = 'Copy'; }}, 1500);
+    }}
+  }});
+}})();
+</script>
 """
     return body
 
