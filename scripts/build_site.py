@@ -53,6 +53,21 @@ DOC_DESCRIPTIONS = {
     "README.md": "Documentation index.",
 }
 
+DOC_DESCRIPTIONS_RU = {
+    "architecture.md": "Модули, поток запроса, движок выполнения, планировщик и модель данных.",
+    "CONFIGURATION.md": "Каждая переменная окружения, что хранится в БД и порядок приоритета.",
+    "DEPLOYMENT.md": "Стек Docker Compose, внешний PostgreSQL, Swarm, Helm, закрытый периметр.",
+    "OPERATIONS.md": "Бэкапы и восстановление, дисковое пространство, "
+    "эндпоинты здоровья и ранбуки.",
+    "SECURITY.md": "Аутентификация, роли, секреты в покое и модель доверия скриптов.",
+    "API.md": "REST-эндпоинты по ресурсам с запросом на каждый.",
+    "DEVELOPMENT.md": "Тесты, миграции, раскладка проекта и конвенции изменений.",
+    "UX_MAP.md": "Карта каждого пользовательского пути и его концов.",
+    "ARTIFACTS_GUIDE.md": "Как скрипт сохраняет файл как артефакт своего запуска.",
+    "AGENT_DEPLOYMENT.md": "Пошаговый ранбук деплоя, который агент исполняет буквально.",
+    "README.md": "Индекс документации.",
+}
+
 CSS = """
 :root {
   --primary: oklch(86.133% 0.141 139.549);
@@ -219,6 +234,13 @@ footer {
 }
 footer .foot-item { margin: 0 0.55rem; }
 .nav-inner nav { gap: 0.85rem; font-size: 0.85rem; }
+.lang-switch {
+  display: inline-flex; gap: 0.55rem; margin-left: 0.5rem; padding-left: 1.1rem;
+  border-left: 1px solid var(--border);
+}
+.lang-switch a { opacity: 0.75; }
+.lang-switch a:hover { opacity: 1; }
+.lang-current { color: var(--primary); font-weight: 600; }
 @media (max-width: 760px) {
   .nav-inner nav a.mid { display: none; }
 }
@@ -243,8 +265,13 @@ def project_version() -> str:
     return data["project"]["version"]
 
 
-def rewrite_link(url: str) -> str:
-    """Map a docs-relative link to its site or GitHub-repo equivalent."""
+def rewrite_link(url: str, prefix: str = "") -> str:
+    """Map a docs-relative link to its site or GitHub-repo equivalent.
+
+    prefix is "" for the English tree at the site root and "../" for
+    the Russian tree under ru/ — only asset paths need it, since doc
+    pages are co-located within each locale.
+    """
     if not url or url.startswith(("#", "http://", "https://", "mailto:")):
         return url
     path, _, fragment = url.partition("#")
@@ -258,7 +285,7 @@ def rewrite_link(url: str) -> str:
         if path.endswith(".md"):
             # Screenshots README is prose about the images, not an asset.
             return f"{REPO_URL}/blob/master/docs/{path}{suffix}"
-        return f"assets/{path}{suffix}"
+        return f"{prefix}assets/{path}{suffix}"
     if path.endswith(".md"):
         target = Path(path).stem
         if target == "README":  # docs index lives at docs.html on the site
@@ -267,20 +294,20 @@ def rewrite_link(url: str) -> str:
     return url
 
 
-def rewrite_links(html: str) -> str:
+def rewrite_links(html: str, prefix: str = "") -> str:
     def sub(match: re.Match) -> str:
         attr, url = match.group(1), match.group(2)
-        return f'{attr}="{rewrite_link(url)}"'
+        return f'{attr}="{rewrite_link(url, prefix)}"'
 
     return re.sub(r'(href|src)="([^"]+)"', sub, html)
 
 
-def md_to_html(source: str) -> str:
+def md_to_html(source: str, prefix: str = "") -> str:
     md = markdown.Markdown(
         extensions=["toc", "tables", "fenced_code", "sane_lists"],
         extension_configs={"toc": {"slugify": github_slugify}},
     )
-    return rewrite_links(md.convert(source))
+    return rewrite_links(md.convert(source), prefix)
 
 
 def doc_title(source: str, fallback: str) -> str:
@@ -288,22 +315,40 @@ def doc_title(source: str, fallback: str) -> str:
     return match.group(1).strip() if match else fallback
 
 
-def page_shell(title: str, body: str, version: str, nav_links: str) -> str:
+def lang_switch(locale: str, page_file: str) -> str:
+    """EN | RU switcher: current locale is plain text, the other links across."""
+    en_href = page_file if locale == "en" else f"../{page_file}"
+    ru_href = f"ru/{page_file}" if locale == "en" else page_file
+    en = '<span class="lang-current">EN</span>' if locale == "en" else f'<a href="{en_href}">EN</a>'
+    ru = '<span class="lang-current">RU</span>' if locale == "ru" else f'<a href="{ru_href}">RU</a>'
+    return f'<span class="lang-switch">{en}{ru}</span>'
+
+
+def page_shell(
+    title: str,
+    body: str,
+    version: str,
+    nav_links: str,
+    *,
+    lang: str = "en",
+    prefix: str = "",
+    switcher: str = "",
+) -> str:
     full_title = title if title == "Cronator" else f"{title} — Cronator"
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{full_title}</title>
 <meta name="description" content="Cronator documentation: {title}">
-<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="{prefix}assets/fonts/fonts.css">
 <style>{CSS}</style>
 </head>
 <body>
 <header class="topbar"><div class="nav-inner">
-<a class="brand" href="index.html">Cronator</a>
-<nav>{nav_links}</nav>
+<a class="brand" href="{prefix}index.html">Cronator</a>
+<nav>{nav_links}{switcher}</nav>
 </div></header>
 <div class="wrap">
 {body}
@@ -319,13 +364,22 @@ def page_shell(title: str, body: str, version: str, nav_links: str) -> str:
 
 # Short header nav: the full doc list lives on the landing and docs.html;
 # eleven links in the sticky bar wrapped onto two rows and ate vertical
-# space on every page. Middle links hide on narrow screens.
-NAV_LINKS = [
+# space on every page. Middle links hide on narrow screens. Labels are
+# per-locale (see STRINGS_*["nav"]).
+NAV_LINKS_EN = [
     ("docs.html", "Documentation", ""),
     ("DEPLOYMENT.html", "Deployment", "mid"),
     ("SECURITY.html", "Security", "mid"),
     ("API.html", "API", "mid"),
     ("AGENT_DEPLOYMENT.html", "Agent runbook", "mid"),
+]
+
+NAV_LINKS_RU = [
+    ("docs.html", "Документация", ""),
+    ("DEPLOYMENT.html", "Деплой", "mid"),
+    ("SECURITY.html", "Безопасность", "mid"),
+    ("API.html", "API", "mid"),
+    ("AGENT_DEPLOYMENT.html", "Ранбук агента", "mid"),
 ]
 
 # Short display labels where an H1 is a sentence, not a name.
@@ -335,11 +389,17 @@ SHORT_LABELS = {
     "ARTIFACTS_GUIDE.md": "Artifacts Guide",
 }
 
+SHORT_LABELS_RU = {
+    "README.md": "Документация",
+    "UX_MAP.md": "UX Map",
+    "ARTIFACTS_GUIDE.md": "Артефакты",
+}
 
-def nav_html() -> str:
+
+def nav_html(nav_links: list[tuple[str, str, str]]) -> str:
     links = [
         f'<a href="{href}" class="{cls}">{label}</a>' if cls else f'<a href="{href}">{label}</a>'
-        for href, label, cls in NAV_LINKS
+        for href, label, cls in nav_links
     ]
     links.append(f'<a href="{REPO_URL}">GitHub</a>')
     return "".join(links)
@@ -362,12 +422,19 @@ def _checks(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{CHECK}<span>{item}</span></li>" for item in items) + "</ul>"
 
 
-QUICKSTART = """\
+QUICKSTART_EN = """\
 <span class="prompt">$</span> git clone https://github.com/aa-blinov/cronator.git
 <span class="prompt">$</span> cd cronator &amp;&amp; cp .env.example .env
 <span class="comment"># then set ADMIN_PASSWORD, SECRET_KEY, POSTGRES_PASSWORD</span>
 <span class="prompt">$</span> docker compose pull &amp;&amp; docker compose up -d
 <span class="comment"># open http://localhost:8080</span>"""
+
+QUICKSTART_RU = """\
+<span class="prompt">$</span> git clone https://github.com/aa-blinov/cronator.git
+<span class="prompt">$</span> cd cronator &amp;&amp; cp .env.example .env
+<span class="comment"># затем задайте ADMIN_PASSWORD, SECRET_KEY, POSTGRES_PASSWORD</span>
+<span class="prompt">$</span> docker compose pull &amp;&amp; docker compose up -d
+<span class="comment"># открыть http://localhost:8080</span>"""
 
 MCP_SNIPPET = """{
   <span class="s">"mcpServers"</span>: {
@@ -380,24 +447,157 @@ MCP_SNIPPET = """{
   }
 }"""
 
+STRINGS_EN = {
+    "nav": NAV_LINKS_EN,
+    "hero_h1": "Python scripts on a schedule. Watched while they run.",
+    "hero_lede": (
+        "Cronator gives every script its own virtualenv and cron "
+        "time, runs it as its own process, and keeps the record — "
+        "status, output, failures — in one place."
+    ),
+    "get_started": "Get started",
+    "documentation": "Documentation",
+    "quickstart_code": QUICKSTART_EN,
+    "quickstart_title": "Up in two commands",
+    "quickstart_sub": (
+        "One process serves the interface, the REST API, the "
+        "scheduler and the MCP endpoint. PostgreSQL is bundled; an "
+        "external one works too."
+    ),
+    "meta": ["19 built-in templates", "17 MCP tools", "one process, no queue", "MIT license"],
+    "feat1_h2": "Write it in the browser. Schedule it in UTC.",
+    "feat1_p": (
+        "A friendly editor with live test runs, version snapshots "
+        "on every save, and dependencies resolved by uv before "
+        "anything touches disk. Each script keeps its own Python "
+        "version and package set."
+    ),
+    "feat1_items": [
+        "Test runs never put a draft on the schedule by surprise",
+        "Revert any version in one click when an edit goes wrong",
+        "Retries, overlap protection and timeouts per script",
+    ],
+    "feat2_h2": "When it breaks, you see it first.",
+    "feat2_p": (
+        "The dashboard puts failed today and silent-for-a-week "
+        "scripts at the top. Every run — including the skipped, "
+        "cancelled and missed ones — is stored with its output "
+        "and exit code."
+    ),
+    "feat2_items": [
+        "Live logs over SSE while a run is going",
+        "Missed schedules recorded after downtime, not vanished",
+        "SMTP and webhook alerts, delivery errors shown on the script",
+    ],
+    "feat3_h2": "An agent can run your scheduler.",
+    "feat3_p": (
+        "The MCP server at <code>/mcp</code> exposes the same "
+        "operations as tools — inspect, create, run, wait, revert — "
+        "under the same Basic or Bearer authentication. Secrets "
+        "never come back through a tool: environment variable "
+        "values stay on the server."
+    ),
+    "feat3_items": [
+        "Read tools open to viewer; mutations need admin",
+        "Full-access or read-only API tokens, revocable any time",
+        "Runs are attributed: triggered_by shows mcp:&lt;user&gt;",
+    ],
+    "docs_title": "Documentation",
+    "docs_sub": (
+        "The same markdown that lives in the repository, rendered. "
+        "Start with deployment if you just want it running."
+    ),
+    "copy_label": "Copy",
+    "copied_label": "Copied",
+}
 
-def landing_html(version: str, doc_pages: list[tuple[str, str, str]]) -> str:
+STRINGS_RU = {
+    "nav": NAV_LINKS_RU,
+    "hero_h1": "Python-скрипты по расписанию. Под наблюдением, пока выполняются.",
+    "hero_lede": (
+        "Cronator даёт каждому скрипту своё виртуальное окружение "
+        "и время запуска, выполняет его отдельным процессом и "
+        "хранит запись: статус, вывод, неудачи — всё в одном месте."
+    ),
+    "get_started": "Начать",
+    "documentation": "Документация",
+    "quickstart_code": QUICKSTART_RU,
+    "quickstart_title": "Запуск в две команды",
+    "quickstart_sub": (
+        "Один процесс отдаёт интерфейс, REST API, планировщик и "
+        "MCP-эндпоинт. PostgreSQL идёт в комплекте; внешний тоже "
+        "работает."
+    ),
+    "meta": ["19 встроенных шаблонов", "17 MCP-тулов", "один процесс, без очереди", "лицензия MIT"],
+    "feat1_h2": "Пишите в браузере. Расписание — в UTC.",
+    "feat1_p": (
+        "Удобный редактор с живыми тестовыми запусками, снимками "
+        "версий при каждом сохранении и разрешением зависимостей "
+        "через uv до записи на диск. У каждого скрипта своя версия "
+        "Python и свой набор пакетов."
+    ),
+    "feat1_items": [
+        "Тестовый запуск никогда не ставит черновик на расписание сюрпризом",
+        "Откат любой версии в один клик, если правка пошла не так",
+        "Повторы, защита от перекрытия и таймауты на каждый скрипт",
+    ],
+    "feat2_h2": "Когда что-то ломается, вы видите это первым.",
+    "feat2_p": (
+        "Дашборд поднимает наверх упавшие сегодня и молчащие неделю "
+        "скрипты. Каждый запуск — включая пропущенные, отменённые "
+        "и пропущенные по лимиту, — сохраняется с выводом и кодом "
+        "выхода."
+    ),
+    "feat2_items": [
+        "Живые логи по SSE, пока запуск идёт",
+        "Пропущенные расписания записываются после простоя, а не исчезают",
+        "Алерты по SMTP и вебхуку, ошибки доставки видны на странице скрипта",
+    ],
+    "feat3_h2": "Агент может управлять вашим планировщиком.",
+    "feat3_p": (
+        "MCP-сервер на <code>/mcp</code> предоставляет те же операции "
+        "тулами — смотреть, создавать, запускать, ждать, "
+        "откатывать, — под той же Basic или Bearer-аутентификацией. "
+        "Секреты через тулы не возвращаются: значения "
+        "environment_vars остаются на сервере."
+    ),
+    "feat3_items": [
+        "Read-тулы открыты viewer, мутации требуют admin",
+        "Токены полного доступа или read-only, отзыв в любой момент",
+        "Запуски атрибутируются: triggered_by показывает mcp:&lt;user&gt;",
+    ],
+    "docs_title": "Документация",
+    "docs_sub": (
+        "Тот же markdown, что лежит в репозитории, отрендеренный. "
+        "Начните с деплоя, если нужно просто запустить."
+    ),
+    "copy_label": "Копировать",
+    "copied_label": "Скопировано",
+}
+
+
+def landing_html(
+    version: str,
+    doc_pages: list[tuple[str, str, str]],
+    descriptions: dict[str, str],
+    S: dict,
+    prefix: str = "",
+) -> str:
     doc_rows = "\n".join(
         f'<a class="doc-row" href="{href}"><span class="doc-title">{label}</span>'
-        f'<span class="doc-desc">{DOC_DESCRIPTIONS.get(source_name, "")}</span>'
+        f'<span class="doc-desc">{descriptions.get(source_name, "")}</span>'
         f'<span class="doc-arrow" aria-hidden="true">{ARROW}</span></a>'
         for href, label, source_name in doc_pages
         if source_name != "README.md"
     )
+    meta = "".join(f"<span>{item}</span>" for item in S["meta"])
     body = f"""
 <section class="hero">
-<h1>Python scripts on a schedule. Watched while they run.</h1>
-<p class="lede">Cronator gives every script its own virtualenv and cron
-time, runs it as its own process, and keeps the record — status, output,
-failures — in one place.</p>
+<h1>{S["hero_h1"]}</h1>
+<p class="lede">{S["hero_lede"]}</p>
 <p>
-<a class="btn primary" href="#quickstart">Get started</a>
-<a class="btn" href="docs.html">Documentation</a>
+<a class="btn primary" href="#quickstart">{S["get_started"]}</a>
+<a class="btn" href="docs.html">{S["documentation"]}</a>
 <a class="btn" href="{REPO_URL}">GitHub</a>
 </p>
 <p class="badge-row">
@@ -409,82 +609,48 @@ src="https://img.shields.io/github/v/release/aa-blinov/cronator"></a>
 <div class="browser-frame">
 <div class="frame-bar"><span class="frame-dot"></span><span class="frame-dot"></span>
 <span class="frame-dot"></span><span class="frame-url">localhost:8080</span></div>
-<img src="assets/screenshots/dashboard.png" alt="Cronator dashboard">
+<img src="{prefix}assets/screenshots/dashboard.png" alt="Cronator dashboard">
 </div>
 </section>
 
-<section><h2 class="section-title" id="quickstart">Up in two commands</h2>
-<p class="section-sub">One process serves the interface, the REST API, the
-scheduler and the MCP endpoint. PostgreSQL is bundled; an external one
-works too.</p>
-<div class="terminal"><button class="copy-btn" id="copy-quickstart" type="button">Copy</button>
-<pre id="quickstart-code" style="margin:0">{QUICKSTART}</pre></div>
-<p class="meta-line"><span>19 built-in templates</span><span>17 MCP tools</span>
-<span>one process, no queue</span><span>MIT license</span></p>
+<section><h2 class="section-title" id="quickstart">{S["quickstart_title"]}</h2>
+<p class="section-sub">{S["quickstart_sub"]}</p>
+<div class="terminal"><button class="copy-btn" id="copy-quickstart"
+type="button">{S["copy_label"]}</button>
+<pre id="quickstart-code" style="margin:0">{S["quickstart_code"]}</pre></div>
+<p class="meta-line">{meta}</p>
 </section>
 
 <section class="feat-row">
 <div>
-<h2>Write it in the browser. Schedule it in UTC.</h2>
-<p>A friendly editor with live test runs, version snapshots on every
-save, and dependencies resolved by uv before anything touches disk.
-Each script keeps its own Python version and package set.</p>
-{
-        _checks(
-            [
-                "Test runs never put a draft on the schedule by surprise",
-                "Revert any version in one click when an edit goes wrong",
-                "Retries, overlap protection and timeouts per script",
-            ]
-        )
-    }
+<h2>{S["feat1_h2"]}</h2>
+<p>{S["feat1_p"]}</p>
+{_checks(S["feat1_items"])}
 </div>
-<img class="feat-shot" src="assets/screenshots/editor.png" alt="Script editor">
+<img class="feat-shot" src="{prefix}assets/screenshots/editor.png" alt="Script editor">
 </section>
 
 <section class="feat-row">
-<img class="feat-shot" src="assets/screenshots/executions.png" alt="Execution history">
+<img class="feat-shot" src="{prefix}assets/screenshots/executions.png" alt="Execution history">
 <div>
-<h2>When it breaks, you see it first.</h2>
-<p>The dashboard puts failed today and silent-for-a-week scripts at the
-top. Every run — including the skipped, cancelled and missed ones —
-is stored with its output and exit code.</p>
-{
-        _checks(
-            [
-                "Live logs over SSE while a run is going",
-                "Missed schedules recorded after downtime, not vanished",
-                "SMTP and webhook alerts, delivery errors shown on the script",
-            ]
-        )
-    }
+<h2>{S["feat2_h2"]}</h2>
+<p>{S["feat2_p"]}</p>
+{_checks(S["feat2_items"])}
 </div>
 </section>
 
 <section class="feat-row">
 <div>
-<h2>An agent can run your scheduler.</h2>
-<p>The MCP server at <code>/mcp</code> exposes the same operations as
-tools — inspect, create, run, wait, revert — under the same Basic or
-Bearer authentication. Secrets never come back through a tool:
-environment variable values stay on the server.</p>
-{
-        _checks(
-            [
-                "Read tools open to viewer; mutations need admin",
-                "Full-access or read-only API tokens, revocable any time",
-                "Runs are attributed: triggered_by shows mcp:&lt;user&gt;",
-            ]
-        )
-    }
+<h2>{S["feat3_h2"]}</h2>
+<p>{S["feat3_p"]}</p>
+{_checks(S["feat3_items"])}
 </div>
 <div class="terminal"><pre style="margin:0">{MCP_SNIPPET}</pre></div>
 </section>
 
 <section>
-<h2 class="section-title">Documentation</h2>
-<p class="section-sub">The same markdown that lives in the repository,
-rendered. Start with deployment if you just want it running.</p>
+<h2 class="section-title">{S["docs_title"]}</h2>
+<p class="section-sub">{S["docs_sub"]}</p>
 {doc_rows}
 </section>
 <script>
@@ -496,8 +662,8 @@ rendered. Start with deployment if you just want it running.</p>
     var text = code.innerText.replace(/\\$ /g, '');
     if (navigator.clipboard) {{
       navigator.clipboard.writeText(text);
-      btn.textContent = 'Copied';
-      setTimeout(function () {{ btn.textContent = 'Copy'; }}, 1500);
+      btn.textContent = '{S["copied_label"]}';
+      setTimeout(function () {{ btn.textContent = '{S["copy_label"]}'; }}, 1500);
     }}
   }});
 }})();
@@ -512,33 +678,63 @@ def main() -> None:
         shutil.rmtree(OUT)
     (OUT / "assets" / "screenshots").mkdir(parents=True)
 
-    # Assets: screenshots + the app's vendored fonts (zero third-party requests).
+    # Assets once at the root; the ru/ tree references them via ../assets.
     for png in (DOCS / "screenshots").glob("*.png"):
         shutil.copy2(png, OUT / "assets" / "screenshots" / png.name)
     fonts_src = ROOT / "app" / "static" / "vendor" / "fonts"
     shutil.copytree(fonts_src, OUT / "assets" / "fonts")
 
-    doc_files = [DOCS / name for name in DOC_ORDER if (DOCS / name).exists()]
-    doc_files += sorted(p for p in DOCS.glob("*.md") if p not in doc_files)
+    # (code, output subdir, relative prefix back to site root, docs dir, ...)
+    locales = [
+        ("en", "", "", DOCS, STRINGS_EN, DOC_DESCRIPTIONS, SHORT_LABELS),
+        ("ru", "ru/", "../", DOCS / "ru", STRINGS_RU, DOC_DESCRIPTIONS_RU, SHORT_LABELS_RU),
+    ]
+    built = 0
+    for code, subdir, prefix, docs_dir, strings, descriptions, short_labels in locales:
+        nav = nav_html(strings["nav"])
+        out_dir = OUT / subdir.rstrip("/") if subdir else OUT
+        out_dir.mkdir(parents=True, exist_ok=True)
+        doc_files = [docs_dir / name for name in DOC_ORDER if (docs_dir / name).exists()]
+        doc_files += sorted(p for p in docs_dir.glob("*.md") if p not in doc_files)
 
-    pages: list[tuple[str, str, str]] = []
-    rendered: dict[str, tuple[str, str]] = {}
-    for path in doc_files:
-        source = path.read_text(encoding="utf-8")
-        out_name = "docs.html" if path.name == "README.md" else f"{path.stem}.html"
-        label = SHORT_LABELS.get(path.name) or doc_title(source=source, fallback=path.stem)
-        pages.append((out_name, label, path.name))
-        rendered[out_name] = (label, md_to_html(source))
+        pages: list[tuple[str, str, str]] = []
+        rendered: dict[str, tuple[str, str]] = {}
+        for path in doc_files:
+            source = path.read_text(encoding="utf-8")
+            out_name = "docs.html" if path.name == "README.md" else f"{path.stem}.html"
+            label = short_labels.get(path.name) or doc_title(source=source, fallback=path.stem)
+            pages.append((out_name, label, path.name))
+            rendered[out_name] = (label, md_to_html(source, prefix))
 
-    nav = nav_html()
-    (OUT / "index.html").write_text(
-        page_shell("Cronator", landing_html(version, pages), version, nav), encoding="utf-8"
-    )
-    for out_name, (label, body_html) in rendered.items():
-        wrapped = f'<article class="doc">\n{body_html}\n</article>'
-        (OUT / out_name).write_text(page_shell(label, wrapped, version, nav), encoding="utf-8")
+        (out_dir / "index.html").write_text(
+            page_shell(
+                "Cronator",
+                landing_html(version, pages, descriptions, strings, prefix),
+                version,
+                nav,
+                lang=code,
+                prefix=prefix,
+                switcher=lang_switch(code, "index.html"),
+            ),
+            encoding="utf-8",
+        )
+        for out_name, (label, body_html) in rendered.items():
+            wrapped = f'<article class="doc">\n{body_html}\n</article>'
+            (out_dir / out_name).write_text(
+                page_shell(
+                    label,
+                    wrapped,
+                    version,
+                    nav,
+                    lang=code,
+                    prefix=prefix,
+                    switcher=lang_switch(code, out_name),
+                ),
+                encoding="utf-8",
+            )
+        built += len(rendered)
 
-    print(f"built _site: index + {len(rendered)} doc pages (Cronator v{version})")
+    print(f"built _site: en + ru, {built} doc pages (Cronator v{version})")
 
 
 if __name__ == "__main__":
