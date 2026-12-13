@@ -13,6 +13,7 @@ Design notes:
   requests, same rule the CSP enforces in the product itself.
 """
 
+import posixpath
 import re
 import shutil
 import tomllib
@@ -265,49 +266,52 @@ def project_version() -> str:
     return data["project"]["version"]
 
 
-def rewrite_link(url: str, prefix: str = "") -> str:
+def rewrite_link(url: str, prefix: str = "", base: str = "docs") -> str:
     """Map a docs-relative link to its site or GitHub-repo equivalent.
 
     prefix is "" for the English tree at the site root and "../" for
     the Russian tree under ru/ — only asset paths need it, since doc
-    pages are co-located within each locale.
+    pages are co-located within each locale. base is the source
+    doc's repo directory ("docs" or "docs/ru"), used to resolve
+    ../ links against the repository layout before classifying them.
     """
     if not url or url.startswith(("#", "http://", "https://", "mailto:")):
         return url
     path, _, fragment = url.partition("#")
     suffix = f"#{fragment}" if fragment else ""
-    if path.startswith("../"):
-        # Outside docs/: point at the repository tree/blob.
-        rel = path[3:]
-        kind = "tree" if rel.endswith("/") or "." not in Path(rel).name else "blob"
-        return f"{REPO_URL}/{kind}/master/{rel}{suffix}"
-    if path.startswith("screenshots/"):
-        if path.endswith(".md"):
-            # Screenshots README is prose about the images, not an asset.
-            return f"{REPO_URL}/blob/master/docs/{path}{suffix}"
-        return f"{prefix}assets/{path}{suffix}"
-    if path.endswith(".md"):
-        target = Path(path).stem
-        if target == "README":  # docs index lives at docs.html on the site
-            target = "docs"
-        return f"{target}.html{suffix}"
-    return url
+    joined = posixpath.normpath(posixpath.join(base, path))
+    if joined.startswith("docs/"):
+        rel = joined[len("docs/") :]
+        if rel.startswith("screenshots/"):
+            if rel.endswith(".md"):
+                # Screenshots README is prose about the images, not an asset.
+                return f"{REPO_URL}/blob/master/docs/{rel}{suffix}"
+            return f"{prefix}assets/{rel}{suffix}"
+        if rel.endswith(".md"):
+            target = Path(rel).stem
+            if target == "README":  # docs index lives at docs.html on the site
+                target = "docs"
+            return f"{target}.html{suffix}"
+        return url
+    # Outside docs/: point at the repository tree/blob.
+    kind = "tree" if joined.endswith("/") or "." not in Path(joined).name else "blob"
+    return f"{REPO_URL}/{kind}/master/{joined}{suffix}"
 
 
-def rewrite_links(html: str, prefix: str = "") -> str:
+def rewrite_links(html: str, prefix: str = "", base: str = "docs") -> str:
     def sub(match: re.Match) -> str:
         attr, url = match.group(1), match.group(2)
-        return f'{attr}="{rewrite_link(url, prefix)}"'
+        return f'{attr}="{rewrite_link(url, prefix, base)}"'
 
     return re.sub(r'(href|src)="([^"]+)"', sub, html)
 
 
-def md_to_html(source: str, prefix: str = "") -> str:
+def md_to_html(source: str, prefix: str = "", base: str = "docs") -> str:
     md = markdown.Markdown(
         extensions=["toc", "tables", "fenced_code", "sane_lists"],
         extension_configs={"toc": {"slugify": github_slugify}},
     )
-    return rewrite_links(md.convert(source), prefix)
+    return rewrite_links(md.convert(source), prefix, base)
 
 
 def doc_title(source: str, fallback: str) -> str:
@@ -704,7 +708,8 @@ def main() -> None:
             out_name = "docs.html" if path.name == "README.md" else f"{path.stem}.html"
             label = short_labels.get(path.name) or doc_title(source=source, fallback=path.stem)
             pages.append((out_name, label, path.name))
-            rendered[out_name] = (label, md_to_html(source, prefix))
+            base = "docs/ru" if prefix else "docs"
+            rendered[out_name] = (label, md_to_html(source, prefix, base))
 
         (out_dir / "index.html").write_text(
             page_shell(

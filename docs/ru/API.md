@@ -37,7 +37,7 @@ curl -u admin:password http://localhost:8080/api/scripts
 | `POST /{id}/revert/{version_number}` | Восстанавливает содержимое/deps/cron/timeout старой версии и **перепланирует задачу APScheduler**, если cron-выражение изменилось |
 | `GET /{id}/audit`                    | По-полевый журнал изменений (старое значение → новое, кто) |
 | `POST /bulk/{action}`                | `action` — одно из `enable`/`disable`/`delete`. Результат по ID (`succeeded`/`failed`) — никогда не всё-или-ничего, поэтому один выполняющийся скрипт, блокирующий удаление, не останавливает остальные |
-| `GET /templates`                     | 19 встроенных шаблонов (см. главный [README](../README.md#templates)) |
+| `GET /templates`                     | 19 встроенных шаблонов (см. главный [README](../../README.md#templates)) |
 
 **Побочные эффекты на `PUT /{id}`:** смена `cron_expression`
 или `enabled` вызывает `scheduler_service.update_job()`
@@ -125,7 +125,7 @@ SHA-256 хэши. Создание и отзыв записывают дейст
 восстанавливает версию скрипта. Значения environment_vars
 никогда не возвращаются — только их ключи, — а логи
 обрезаются по хвосту. Пример клиентской конфигурации см. в
-[README](../README.md#mcp-server-for-agents).
+[README](../../README.md#mcp-server-for-agents).
 
 ## Диагностика и локаль
 
