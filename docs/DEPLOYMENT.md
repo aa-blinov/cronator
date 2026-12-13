@@ -77,7 +77,7 @@ docker stack deploy -c docker-stack.yml cronator
 The three variables are guarded in the stack file, so forgetting one
 fails the deploy instead of crashlooping the service; substitution
 happens in the deploy shell (Docker ≥ 23 `docker stack deploy`). The
-image tag is pinned via `CRONATOR_IMAGE_TAG` (default `0.2.0` — bump
+image tag is pinned via `CRONATOR_IMAGE_TAG` (default `0.3.0` — bump
 it per release) and the published port via `CRONATOR_PORT`.
 
 Two properties are load-bearing, not tuning knobs:

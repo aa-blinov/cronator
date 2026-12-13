@@ -2,8 +2,8 @@ apiVersion: v2
 name: cronator
 description: Cronator — self-hosted scheduler for Python scripts. Single-instance by design (in-process scheduler); needs an external PostgreSQL.
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.3.0
+appVersion: "0.3.0"
 home: https://github.com/aa-blinov/cronator
 sources:
   - https://github.com/aa-blinov/cronator

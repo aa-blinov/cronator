@@ -28,7 +28,7 @@ Set three values in `.env` before the first start: `ADMIN_PASSWORD`,
 stored in the database, and a placeholder key is a published key.
 
 ```bash
-docker compose pull   # published 0.2.0 image — fast path
+docker compose pull   # published 0.3.0 image — fast path
 docker compose up -d
 ```
 

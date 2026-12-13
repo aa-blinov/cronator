@@ -168,8 +168,8 @@ Verify: rollout complete, pod logs clean, then
    NAME (never the value) so the human can revoke it in Settings.
 
    If `/mcp` answers 404, the running image predates the MCP server
-   (the pull path serves the last tagged release — MCP landed after
-   0.2.0). Verify the run through REST instead: `POST
+   (the pull path serves the last tagged release; MCP landed after
+   0.2.0, so pre-0.3.0 images 404 here). Verify the run through REST instead: `POST
    /api/scripts/{id}/run`, then poll `GET /api/executions/{id}` until
    a terminal status and confirm `12345` in `stdout`. Or rebuild
    from the checkout (`docker compose up -d --build`) and redo the

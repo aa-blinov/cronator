@@ -26,7 +26,7 @@ services:
   cronator:
     # CRONATOR_IMAGE overrides the repository (e.g. a private registry
     # mirror in a closed perimeter); CRONATOR_IMAGE_TAG pins the tag.
-    image: ${CRONATOR_IMAGE:-ghcr.io/aa-blinov/cronator}:${CRONATOR_IMAGE_TAG:-0.2.0}
+    image: ${CRONATOR_IMAGE:-ghcr.io/aa-blinov/cronator}:${CRONATOR_IMAGE_TAG:-0.3.0}
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD in the deploy shell}
       - SECRET_KEY=${SECRET_KEY:?set SECRET_KEY in the deploy shell}
