@@ -52,7 +52,9 @@ one (set `DATABASE_URL`), a **Docker Swarm** stack (`docker-stack.yml`), or
 the **Helm chart** (`charts/cronator/`) — are covered in
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). All three keep the image a
 singleton on purpose: the scheduler lives in the process, so exactly one
-instance may run against a database.
+instance may run against a database. Agents deploying without a human in
+the loop can follow the step-by-step runbook in
+[docs/AGENT_DEPLOYMENT.md](docs/AGENT_DEPLOYMENT.md).
 
 Without Docker, on SQLite:
 

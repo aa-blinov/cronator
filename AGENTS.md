@@ -159,6 +159,12 @@ run inside the Docker test container.
   packages with `uv lock --upgrade-package <name>` and re-audit
   before release.
 
+- **Deploying Cronator itself (not developing it) follows
+  `docs/AGENT_DEPLOYMENT.md`.** That runbook is written to be executed
+  literally by an agent: path choice, secret generation, health gates,
+  MCP token smoke test, stop conditions. Do not improvise port/secret
+  handling or skip its verification steps when asked to "just deploy it".
+
 ## Style / safety rails
 
 - **Comments explain why, never what.** The codebase holds to this, and the

@@ -15,6 +15,7 @@ holds everything that is longer than that.
 | [DEVELOPMENT.md](DEVELOPMENT.md) | The tests, the migrations, the layout of the project and the conventions of a change. |
 | [UX_MAP.md](UX_MAP.md) | The map of every user path — how each action starts, what it ends with, and where it used to dead-end. |
 | [ARTIFACTS_GUIDE.md](ARTIFACTS_GUIDE.md) | How a script saves a file as an artifact of its run. |
+| [AGENT_DEPLOYMENT.md](AGENT_DEPLOYMENT.md) | Step-by-step deploy runbook an AI agent can execute end-to-end (compose, external DB, swarm, helm) with verification gates. |
 | [screenshots/README.md](screenshots/README.md) | The four pictures of the interface and where each one comes from. |
 | [../README.md](../README.md) | The front door: what it does and how to run it. |
 | [../AGENTS.md](../AGENTS.md) | The commands, the layout of the tree, and the traps that cost a rebuild to learn. |
