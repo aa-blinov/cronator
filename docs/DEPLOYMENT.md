@@ -124,6 +124,13 @@ would refuse to start. Ingress is off by default — enable it and
 terminate TLS there, same as with the reverse proxy below. Full
 value list: `charts/cronator/README.md`.
 
+Verification notes: the Swarm stack was exercised on a single-node
+local swarm (deploy, health, and a stop-first service update where
+the new task provably started only after the old one shut down).
+The Helm chart is render-verified (lint + template matrix) but has
+not yet run on a real cluster — no cluster was available to the
+development environment; treat the first real deploy accordingly.
+
 ## Closed perimeter (no egress)
 
 For air-gapped or otherwise egress-free networks, the moving parts are:

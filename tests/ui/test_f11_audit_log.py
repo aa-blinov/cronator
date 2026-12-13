@@ -11,13 +11,15 @@ import time
 import httpx
 from playwright.sync_api import Page
 
-from tests.ui.conftest import screenshot
+from tests.ui.conftest import ADMIN_PASS, ADMIN_USER, screenshot
 
 
 def _create_and_edit_script() -> tuple[int, str]:
     """Create a script, edit it twice, return (script_id, 'admin')."""
     name = f"f11_audit_test_{int(time.time())}"
-    with httpx.Client(base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10) as c:
+    with httpx.Client(
+        base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
+    ) as c:
         r = c.post(
             "/api/scripts",
             json={
@@ -82,7 +84,7 @@ def test_f11_audit_log_api_renders(page: Page, base_url: str) -> None:
         assert "timeout" in page.content()
     finally:
         with httpx.Client(
-            base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10
+            base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
         ) as c:
             c.delete(f"/api/scripts/{script_id}")
 
@@ -112,6 +114,6 @@ def test_f11_audit_endpoint_returns_expected_fields(page: Page, base_url: str) -
         screenshot(page, "f11_02_audit_entries_rendered")
     finally:
         with httpx.Client(
-            base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10
+            base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
         ) as c:
             c.delete(f"/api/scripts/{script_id}")

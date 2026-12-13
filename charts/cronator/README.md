@@ -1,7 +1,15 @@
 # Cronator Helm chart
 
 Deploys Cronator — the single-process Python script scheduler — as one
-pod against an **external PostgreSQL** you provide. The chart ships no
+pod against an **external PostgreSQL** you provide.
+
+Verification status: `helm lint` clean and `helm template` exercised
+for defaults, `database.url`, `existingSecret`, Ingress,
+persistence-off and both replica guards. **Not yet deployed to a real
+cluster** — no cluster was available in the development environment
+(kind/kubeadm attempts failed on nested-container limits, unrelated
+to the chart). First real-cluster deploy should treat the chart as
+render-verified only: watch the first rollout and health probes. The chart ships no
 database: bring RDS / Cloud SQL / CNPG / a plain PostgreSQL workload of
 your own. The image carries `asyncpg`, so PostgreSQL is the supported
 external database.

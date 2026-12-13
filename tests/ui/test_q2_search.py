@@ -44,7 +44,9 @@ def _create_script_via_api(page, name: str, content: str, description: str = "")
 def _basic_auth() -> str:
     import base64
 
-    return base64.b64encode(b"admin:admin").decode("ascii")
+    from tests.ui.conftest import ADMIN_PASS, ADMIN_USER
+
+    return base64.b64encode(f"{ADMIN_USER}:{ADMIN_PASS}".encode()).decode("ascii")
 
 
 def test_q2_scripts_search_endpoint_filters_by_content(page):

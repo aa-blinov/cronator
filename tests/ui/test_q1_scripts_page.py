@@ -22,7 +22,9 @@ from tests.ui.conftest import BASE_URL, screenshot
 def _basic_auth() -> str:
     import base64
 
-    return base64.b64encode(b"admin:admin").decode("ascii")
+    from tests.ui.conftest import ADMIN_PASS, ADMIN_USER
+
+    return base64.b64encode(f"{ADMIN_USER}:{ADMIN_PASS}".encode()).decode("ascii")
 
 
 def _create_script(page, name: str, content: str = "print(1)") -> int:

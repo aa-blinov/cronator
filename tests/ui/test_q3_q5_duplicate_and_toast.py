@@ -19,7 +19,12 @@ from tests.ui.conftest import BASE_URL, screenshot
 
 
 def _auth_headers():
-    return {"Authorization": "Basic YWRtaW46YWRtaW4="}  # admin:admin
+    import base64
+
+    from tests.ui.conftest import ADMIN_PASS, ADMIN_USER
+
+    token = base64.b64encode(f"{ADMIN_USER}:{ADMIN_PASS}".encode()).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
 
 
 def _create_script_via_api(page, name: str, content: str) -> int:

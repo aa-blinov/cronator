@@ -11,12 +11,14 @@ import time
 import httpx
 from playwright.sync_api import Page
 
-from tests.ui.conftest import screenshot
+from tests.ui.conftest import ADMIN_PASS, ADMIN_USER, screenshot
 
 
 def _create_running_execution() -> tuple[int, int]:
     """Create a long-running script and trigger it. Returns (script_id, exec_id)."""
-    with httpx.Client(base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10) as c:
+    with httpx.Client(
+        base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
+    ) as c:
         r = c.post(
             "/api/scripts",
             json={
@@ -56,13 +58,13 @@ def test_f10_cancel_button_visible_for_running(page: Page, base_url: str) -> Non
 
         # Cancel the specific execution via API (don't actually click to avoid JS confirm dialog)
         with httpx.Client(
-            base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10
+            base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
         ) as c:
             result = c.post(f"/api/executions/{exec_id}/cancel")
             assert result.status_code == 200, f"cancel failed: {result.text}"
     finally:
         with httpx.Client(
-            base_url="http://localhost:8080", auth=("admin", "admin"), timeout=10
+            base_url="http://localhost:8080", auth=(ADMIN_USER, ADMIN_PASS), timeout=10
         ) as c:
             c.delete(f"/api/scripts/{script_id}")
 
