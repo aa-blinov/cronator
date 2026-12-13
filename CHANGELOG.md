@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-13
+
 ### Added
 
 - **Missed-schedule detection.** Cron expressions are evaluated in UTC
@@ -107,6 +109,15 @@ headless-install fallback, and the UI value wins. The user flow lives in
   `docs/OPERATIONS.md` (Off-host copies → The scripts git mirror).
 
 ### Fixed
+- **The release workflow had never succeeded.** It built a multi-arch image
+  with `--load` (buildx cannot load a manifest list into the Docker daemon,
+  so the build step itself failed), tagged it with the misspelled
+  `crinator` name, and never pushed anything anywhere — no registry login,
+  no push step. It now verifies the tag matches `pyproject.toml` and
+  `app.__version__`, runs the sanity tests, publishes a `linux/amd64` image
+  to GHCR (`ghcr.io/aa-blinov/cronator:<version>` and `:latest`; amd64 only
+  because the Dockerfile's Oracle Instant Client is an x86_64 build), and
+  creates the GitHub release with this section as the notes.
 - **The documented local-dev start crashed on a fresh SQLite database.**
   Two Alembic migrations used operations SQLite has no syntax for —
   `ALTER COLUMN … SET DEFAULT` (`f3d04be66245`) and `ADD CONSTRAINT`
@@ -762,5 +773,6 @@ headless-install fallback, and the UI value wins. The user flow lives in
 ### Changed
 - The whole codebase is now Python 3.12 (was 3.11).
 
-[Unreleased]: https://github.com/aa-blinov/cronator/compare/0.1.0...HEAD
+[Unreleased]: https://github.com/aa-blinov/cronator/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aa-blinov/cronator/releases/tag/v0.2.0
 [0.1.0]: https://github.com/aa-blinov/cronator/releases/tag/0.1.0

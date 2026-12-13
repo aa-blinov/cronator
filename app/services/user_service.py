@@ -126,9 +126,7 @@ async def list_user_audit(
     target_username: str | None = None, limit: int = 200
 ) -> list[UserAuditLog]:
     async with async_session_maker() as db:
-        stmt = select(UserAuditLog).order_by(
-            UserAuditLog.changed_at.desc(), UserAuditLog.id.desc()
-        )
+        stmt = select(UserAuditLog).order_by(UserAuditLog.changed_at.desc(), UserAuditLog.id.desc())
         if target_username is not None:
             stmt = stmt.where(UserAuditLog.target_username == target_username)
         stmt = stmt.limit(limit)

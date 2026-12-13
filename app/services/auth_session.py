@@ -66,9 +66,7 @@ async def validate_session(token: str) -> str | None:
         return None
     async with async_session_maker() as db:
         row = (
-            await db.execute(
-                select(AuthSession).where(AuthSession.token_hash == hash_token(token))
-            )
+            await db.execute(select(AuthSession).where(AuthSession.token_hash == hash_token(token)))
         ).scalar_one_or_none()
         if row is None or _as_utc(row.expires_at) <= datetime.now(UTC):
             return None
@@ -80,9 +78,7 @@ async def delete_session(token: str) -> None:
     from app.database import async_session_maker
 
     async with async_session_maker() as db:
-        await db.execute(
-            sa_delete(AuthSession).where(AuthSession.token_hash == hash_token(token))
-        )
+        await db.execute(sa_delete(AuthSession).where(AuthSession.token_hash == hash_token(token)))
         await db.commit()
 
 

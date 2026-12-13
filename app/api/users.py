@@ -58,9 +58,7 @@ class UserUpdate(BaseModel):
     password: str | None = Field(default=None, min_length=8, max_length=128)
     role: str | None = Field(default=None, pattern="^(admin|viewer)$")
 
-    model_config = {
-        "json_schema_extra": {"example": {"role": "admin"}}
-    }
+    model_config = {"json_schema_extra": {"example": {"role": "admin"}}}
 
 
 class SelfPasswordChange(BaseModel):

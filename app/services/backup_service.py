@@ -138,9 +138,7 @@ class BackupService:
     def _prune_old_backups(self, backups_dir: Path, keep: int) -> None:
         """Only prune backups this service created (`auto_*`) — never
         touch manually-made ones a human is relying on."""
-        autos = sorted(
-            backups_dir.glob("auto_*"), key=lambda p: p.stat().st_mtime, reverse=True
-        )
+        autos = sorted(backups_dir.glob("auto_*"), key=lambda p: p.stat().st_mtime, reverse=True)
         for stale in autos[keep:]:
             try:
                 stale.unlink()

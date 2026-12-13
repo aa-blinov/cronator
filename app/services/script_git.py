@@ -117,6 +117,7 @@ def _abandon_rebase(cwd: Path, local_master_sha: str | None) -> None:
     captured sha is the local state Cronator already committed — nothing
     committed is ever lost by this reset.
     """
+
     def _in_rebase() -> bool:
         return (cwd / ".git" / "rebase-merge").exists() or (cwd / ".git" / "rebase-apply").exists()
 
@@ -267,9 +268,7 @@ def mirror_script(
             message = f"script {script_name}: {action} (v{version_number or '?'})"
 
         _run_git(["add", "-A"], mirror_dir)
-        commit = _run_git(
-            ["commit", "-m", message, "--allow-empty", "--no-verify"], mirror_dir
-        )
+        commit = _run_git(["commit", "-m", message, "--allow-empty", "--no-verify"], mirror_dir)
         if commit is None or commit.returncode != 0:
             logger.info("git mirror: nothing to commit for %s", script_name)
             return

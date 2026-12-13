@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write  # needed to create the GitHub release
-      packages: write  # if you later push to GHCR
+      packages: write  # needed to push the Docker image to GHCR
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,25 +28,43 @@ jobs:
           VERSION=${GITHUB_REF#refs/tags/v}
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
+      - name: Verify tag matches project version
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          PYPROJECT_VERSION=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          APP_VERSION=$(python -c "from app import __version__; print(__version__)")
+          if [ "$VERSION" != "$PYPROJECT_VERSION" ] || [ "$VERSION" != "$APP_VERSION" ]; then
+            echo "::error::Tag v${VERSION} does not match pyproject.toml (${PYPROJECT_VERSION}) / app.__version__ (${APP_VERSION})"
+            exit 1
+          fi
+
       - name: Run tests (sanity check before publishing)
         env:
           SUPPRESS_CONFIG_WARNINGS: "1"
           ADMIN_PASSWORD: ci-test-admin-password
           SECRET_KEY: ci-test-secret-key-at-least-32-chars-long
         run: |
+          pip install uv
           uv sync --all-extras
           # Lint + stateless tests as a sanity check; the full docker-based
           # test suite already runs in ci.yml on every commit.
           uv run ruff check app/ cronator_lib/
           uv run pytest tests/stateless/ -q
 
-      - name: Build Docker image (multi-arch)
+      # amd64 only: the Dockerfile's Oracle Instant Client is an x86_64
+      # build, so an arm64 image would carry libraries its own scripts
+      # cannot load. Arm64 installs build from source instead.
+      - name: Log in to GHCR
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push Docker image
         run: |
           docker buildx build \
-            --platform linux/amd64,linux/arm64 \
-            --tag crinator:latest \
-            --tag crinator:${{ steps.version.outputs.version }} \
-            --load \
+            --platform linux/amd64 \
+            --tag ghcr.io/aa-blinov/cronator:${{ steps.version.outputs.version }} \
+            --tag ghcr.io/aa-blinov/cronator:latest \
+            --push \
             .
 
       - name: Generate changelog excerpt
@@ -60,17 +78,12 @@ jobs:
             echo "# Release v${VERSION}" > /tmp/changelog-excerpt.md
             echo "_No CHANGELOG entry found — please add one for this version._" >> /tmp/changelog-excerpt.md
           fi
-          echo "excerpt<<EOF" >> "$GITHUB_OUTPUT"
-          cat /tmp/changelog-excerpt.md >> "$GITHUB_OUTPUT"
-          echo "EOF" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub release
-        uses: softprops/action-gh-release@v3
-        with:
-          name: "Cronator v${{ steps.version.outputs.version }}"
-          body: ${{ steps.changelog.outputs.excerpt }}
-          draft: false
-          prerelease: false
-          generate_release_notes: true
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ steps.version.outputs.version }}" \
+            --verify-tag \
+            --title "Cronator v${{ steps.version.outputs.version }}" \
+            --notes-file /tmp/changelog-excerpt.md
