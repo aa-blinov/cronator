@@ -138,7 +138,8 @@ run inside the Docker test container.
   limits" in `docs/DEPLOYMENT.md`). The chart's image tag defaults to
   its `appVersion`; bump `version` and `appVersion` in
   `charts/cronator/Chart.yaml` together on release, and the stack
-  file's `CRONATOR_IMAGE_TAG` default with them.
+  file's `CRONATOR_IMAGE_TAG` default and `docker-compose.yml`'s
+  cronator `image:` tag with them — all three pins must move together.
 
 - **`environment_vars` values never cross the admin boundary.** REST
   script/version reads redact the field for non-admins

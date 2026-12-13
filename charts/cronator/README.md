@@ -26,6 +26,17 @@ helm install cronator ./charts/cronator \
   --set database.password='...'
 ```
 
+The chart is installed from a repository checkout (it is not yet
+published to a chart registry). Upgrade with the same values:
+
+```bash
+helm upgrade cronator ./charts/cronator \
+  --set auth.adminPassword='...' \
+  --set auth.secretKey='...' \
+  --set database.host=postgres.example.com \
+  --set database.password='...'
+```
+
 `auth.adminPassword`, `auth.secretKey` and the database coordinates
 are required — the chart fails fast without them rather than deploying
 an instance that refuses to start on placeholder secrets. Prefer

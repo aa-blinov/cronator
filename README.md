@@ -28,8 +28,14 @@ Set three values in `.env` before the first start: `ADMIN_PASSWORD`,
 stored in the database, and a placeholder key is a published key.
 
 ```bash
+docker compose pull   # published 0.2.0 image — fast path
 docker compose up -d
 ```
+
+No pull? `docker compose up -d --build` builds this checkout instead —
+first build takes a few minutes (it downloads the pinned toolchains
+and the Oracle client). `pull` gives you the last tagged release;
+`--build` gives you exactly the code you cloned.
 
 Then open http://localhost:8080. The first start applies the Alembic
 migrations, creates the admin account from `ADMIN_USERNAME` (default `admin`)

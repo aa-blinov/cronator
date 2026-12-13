@@ -24,6 +24,10 @@ services:
 
   cronator:
     build: .
+    # Published release image: `docker compose pull` fetches it for a
+    # fast first start; `docker compose up --build` / `build` still
+    # build this checkout and retag the same name. Bump with releases.
+    image: ghcr.io/aa-blinov/cronator:0.2.0
     container_name: cronator
     restart: unless-stopped
     env_file:

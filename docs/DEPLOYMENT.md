@@ -72,6 +72,8 @@ export DATABASE_URL=postgresql+asyncpg://user:pass@db.example.com:5432/cronator
 docker stack deploy -c docker-stack.yml cronator
 ```
 
+(PowerShell: the same three as `$env:ADMIN_PASSWORD='...'`, etc.)
+
 The three variables are guarded in the stack file, so forgetting one
 fails the deploy instead of crashlooping the service; substitution
 happens in the deploy shell (Docker ≥ 23 `docker stack deploy`). The
