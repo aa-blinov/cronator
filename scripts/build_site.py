@@ -328,6 +328,37 @@ def lang_switch(locale: str, page_file: str) -> str:
     return f'<span class="lang-switch">{en}{ru}</span>'
 
 
+def locale_redirect_script(lang: str, page_file: str) -> str:
+    """First-visit browser-locale redirect (static hosting has no server
+    negotiation): an EN page sends a Russian browser to its RU twin and
+    vice versa, until the visitor picks a locale explicitly in the
+    switcher — that choice is stored and never overridden again.
+    """
+    target = f"ru/{page_file}" if lang == "en" else f"../{page_file}"
+    condition = "if (!pref && isRu)" if lang == "en" else "if (!pref && !isRu)"
+    return (
+        "<script>\n"
+        "(function () {\n"
+        "  var pref = null;\n"
+        "  try { pref = localStorage.getItem('cronator-locale'); } catch (e) {}\n"
+        "  var lang = ((navigator.languages && navigator.languages[0]) "
+        "|| navigator.language || '').toLowerCase();\n"
+        "  var isRu = lang.indexOf('ru') === 0;\n"
+        f"  {condition} {{ location.replace({target!r}); }}\n"
+        "  try {\n"
+        "    var links = document.querySelectorAll('.lang-switch a');\n"
+        "    for (var i = 0; i < links.length; i++) {\n"
+        "      links[i].addEventListener('click', function () {\n"
+        "        try { localStorage.setItem('cronator-locale', "
+        "this.textContent.trim().toLowerCase()); } catch (e) {}\n"
+        "      });\n"
+        "    }\n"
+        "  } catch (e) {}\n"
+        "})();\n"
+        "</script>"
+    )
+
+
 def page_shell(
     title: str,
     body: str,
@@ -336,9 +367,13 @@ def page_shell(
     *,
     lang: str = "en",
     prefix: str = "",
-    switcher: str = "",
+    page_file: str = "index.html",
 ) -> str:
     full_title = title if title == "Cronator" else f"{title} — Cronator"
+    en_href = page_file if lang == "en" else f"../{page_file}"
+    ru_href = f"ru/{page_file}" if lang == "en" else page_file
+    switcher = lang_switch(lang, page_file)
+    redirect = locale_redirect_script(lang, page_file)
     return f"""<!DOCTYPE html>
 <html lang="{lang}">
 <head>
@@ -346,6 +381,9 @@ def page_shell(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{full_title}</title>
 <meta name="description" content="Cronator documentation: {title}">
+<link rel="alternate" hreflang="en" href="{en_href}">
+<link rel="alternate" hreflang="ru" href="{ru_href}">
+<link rel="alternate" hreflang="x-default" href="{en_href}">
 <link rel="stylesheet" href="{prefix}assets/fonts/fonts.css">
 <style>{CSS}</style>
 </head>
@@ -361,6 +399,7 @@ def page_shell(
 <span class="foot-item">MIT</span>
 <a class="foot-item" href="{REPO_URL}">GitHub</a>
 <a class="foot-item" href="{REPO_URL}/releases">Releases</a></footer>
+{redirect}
 </body>
 </html>
 """
@@ -719,7 +758,7 @@ def main() -> None:
                 nav,
                 lang=code,
                 prefix=prefix,
-                switcher=lang_switch(code, "index.html"),
+                page_file="index.html",
             ),
             encoding="utf-8",
         )
@@ -733,7 +772,7 @@ def main() -> None:
                     nav,
                     lang=code,
                     prefix=prefix,
-                    switcher=lang_switch(code, out_name),
+                    page_file=out_name,
                 ),
                 encoding="utf-8",
             )
