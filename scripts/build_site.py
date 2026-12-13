@@ -78,12 +78,13 @@ header.topbar {
   border-bottom: 1px solid var(--border);
 }
 .nav-inner {
-  max-width: 1080px; margin: 0 auto; padding: 0.75rem 1.25rem;
-  display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+  max-width: 1080px; margin: 0 auto; padding: 0.7rem 1.25rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 1.25rem;
 }
 .brand { font-size: 1.35rem; font-weight: 700; color: var(--primary); }
 .brand:hover { text-decoration: none; }
-.nav-inner nav { display: flex; gap: 1rem; flex-wrap: wrap; font-size: 0.9rem; }
+.nav-inner nav { display: flex; gap: 1.1rem; font-size: 0.9rem; }
+.nav-inner nav a { white-space: nowrap; }
 .nav-inner nav a { color: var(--base-content); opacity: 0.8; }
 .nav-inner nav a:hover { opacity: 1; text-decoration: none; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
@@ -218,6 +219,9 @@ footer {
 }
 footer .foot-item { margin: 0 0.55rem; }
 .nav-inner nav { gap: 0.85rem; font-size: 0.85rem; }
+@media (max-width: 760px) {
+  .nav-inner nav a.mid { display: none; }
+}
 @media (max-width: 880px) {
   .feat-row { grid-template-columns: 1fr; gap: 1.6rem; margin: 3.5rem 0; }
   .doc-row { flex-wrap: wrap; }
@@ -313,8 +317,30 @@ def page_shell(title: str, body: str, version: str, nav_links: str) -> str:
 """
 
 
-def nav_html(pages: list[tuple[str, str]]) -> str:
-    links = [f'<a href="{href}">{label}</a>' for href, label in pages]
+# Short header nav: the full doc list lives on the landing and docs.html;
+# eleven links in the sticky bar wrapped onto two rows and ate vertical
+# space on every page. Middle links hide on narrow screens.
+NAV_LINKS = [
+    ("docs.html", "Documentation", ""),
+    ("DEPLOYMENT.html", "Deployment", "mid"),
+    ("SECURITY.html", "Security", "mid"),
+    ("API.html", "API", "mid"),
+    ("AGENT_DEPLOYMENT.html", "Agent runbook", "mid"),
+]
+
+# Short display labels where an H1 is a sentence, not a name.
+SHORT_LABELS = {
+    "README.md": "Documentation",
+    "UX_MAP.md": "UX Map",
+    "ARTIFACTS_GUIDE.md": "Artifacts Guide",
+}
+
+
+def nav_html() -> str:
+    links = [
+        f'<a href="{href}" class="{cls}">{label}</a>' if cls else f'<a href="{href}">{label}</a>'
+        for href, label, cls in NAV_LINKS
+    ]
     links.append(f'<a href="{REPO_URL}">GitHub</a>')
     return "".join(links)
 
@@ -500,11 +526,11 @@ def main() -> None:
     for path in doc_files:
         source = path.read_text(encoding="utf-8")
         out_name = "docs.html" if path.name == "README.md" else f"{path.stem}.html"
-        label = doc_title(source=source, fallback=path.stem)
+        label = SHORT_LABELS.get(path.name) or doc_title(source=source, fallback=path.stem)
         pages.append((out_name, label, path.name))
         rendered[out_name] = (label, md_to_html(source))
 
-    nav = nav_html([(href, label) for href, label, _ in pages])
+    nav = nav_html()
     (OUT / "index.html").write_text(
         page_shell("Cronator", landing_html(version, pages), version, nav), encoding="utf-8"
     )
