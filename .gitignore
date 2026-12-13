@@ -24,6 +24,9 @@ wheels/
 .installed.cfg
 *.egg
 
+# GitHub Pages build output (scripts/build_site.py)
+_site/
+
 # Virtual environments
 .venv/
 venv/

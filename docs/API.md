@@ -77,7 +77,7 @@ in the audit log (`/api/scripts/{id}/audit`).
 | `POST /cleanup-executions?days=N`| Manual age-based purge (1–3650 days), independent of the daily per-status cleanup job |
 | `POST /clear-artifacts`          | Deletes **all** artifacts, DB rows and files — no undo |
 | `GET /backups`                   | Lists `.sql.gz` files the `db-backup` service has produced |
-| `POST /restore-backup`           | See [Operations → Restore](OPERATIONS.md#restore--via-the-ui-postapisettingsrestore-backup) for what this actually does under the hood — worth reading before relying on it |
+| `POST /restore-backup`           | See [Operations → Restore](OPERATIONS.md#restore--via-the-ui-post-apisettingsrestore-backup) for what this actually does under the hood — worth reading before relying on it |
 
 ## Users (`/api/users`)
 
